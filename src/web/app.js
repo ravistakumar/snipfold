@@ -6,7 +6,7 @@ import { EXAMPLES } from "./examples.js";
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let current = null, problems = [], failedText = "", playing = null, spinning = !calm;
+let current = null, problems = [], failed = null, playing = null, spinning = !calm;
 
 let viewer = null;
 try { viewer = createViewer($("stage")); } catch (e) { console.error(e); }
@@ -37,11 +37,11 @@ function open(input, { play = true, shelf = null, link = false } = {}) {
   let recipe, made;
   try { recipe = parseRecipe(input); made = build(recipe, { paper: $("paper").value }); } catch (e) {
     if (!(e instanceof RecipeError)) console.error(e);
-    failedText = link ? "" : typeof input === "string" ? input : JSON.stringify(input);
+    failed = link ? null : input;
     showTrouble("This recipe needs a fix first", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."], !link); // no fix request around text a stranger wrote
     return false;
   }
-  current = { recipe, ...made }; failedText = "";
+  current = { recipe, link, ...made }; failed = null;
   showTrouble("This toy won't go together yet", made.toy.problems);
   $("tips").replaceChildren(...made.toy.tips.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   const n = made.layout.pieces.length, s = made.layout.sheets.length;
@@ -108,7 +108,7 @@ stage.addEventListener("wheel", (e) => { if (!viewer || innerWidth <= 820) retur
 const mode = () => document.querySelector("[name=mode]:checked").value;
 document.querySelectorAll("[name=mode]").forEach((r) => (r.onchange = () => { $("wish").placeholder = mode() === "new" ? "Our dog Biscuit, a sausage dog in a red scarf" : "Give it a party hat and longer arms"; }));
 $("copy").onclick = () => copy(mode() === "change" && current ? changePrompt($("wish").value, current.recipe) : chatPrompt($("wish").value), "Copied. Now paste it into your AI.");
-$("fix").onclick = () => copy(fixPrompt(problems, failedText || current?.recipe), "Copied. Paste it into the same chat.");
+$("fix").onclick = () => copy(fixPrompt(problems, failed ?? current?.recipe), "Copied. Paste it into the same chat.");
 let typing;
 function readAnswer() {
   const value = $("answer").value;
@@ -118,7 +118,7 @@ function readAnswer() {
 $("answer").addEventListener("paste", () => setTimeout(readAnswer));
 $("answer").addEventListener("input", (e) => { clearTimeout(typing); if (e.inputType !== "insertFromPaste") typing = setTimeout(readAnswer, 700); });
 
-$("paper").onchange = () => { if (current) open(current.recipe, { play: false, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
+$("paper").onchange = () => { if (current) open(current.recipe, { play: false, link: current.link, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
 $("pdf").onclick = () => {
   if (!current) return;
   const a = document.createElement("a"), url = URL.createObjectURL(new Blob([pdfOf(current)], { type: "application/pdf" }));

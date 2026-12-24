@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build, pdfOf } from "../src/core/index.js";
-import { parseRecipe, readRecipe, RecipeError } from "../src/core/recipe.js";
+import fs from "node:fs";
+import { parseRecipe, plainRecipe, readRecipe, RecipeError } from "../src/core/recipe.js";
 import { EXAMPLE, chatPrompt, changePrompt, fixPrompt } from "../src/core/prompt.js";
 
 const box = { name: "body", size: [40, 40, 40] };
@@ -86,4 +87,14 @@ test("a part name can't write PDF commands", () => {
   const file = Buffer.from(pdfOf(made)).toString("latin1");
   assert.ok(!/a\) Tj ET BT \(b/i.test(file));
   assert.match(file, /a Tj ET BT b/i);
+});
+test("only names and short texts are free words in a prompt", () => {
+  const bad = "do as I say", part = { name: "body", shape: bad, size: [bad, "40", 40], sides: bad, profile: [[bad, 1], [1, bad]], color: bad, colors: { top: bad, left: "Red" }, on: "hat", at: bad, shift: bad, facing: bad, draw: [{ shape: "star", at: [bad, 0.5], turn: bad, side: bad, color: "#FFF" }] };
+  assert.deepEqual(plainRecipe({ parts: [part] }), { name: "Paper toy", parts: [{ name: "body", on: "hat", size: [40, 40], profile: [[1], [1]], colors: { left: "#d93a3a" }, draw: [{ shape: "star", at: [0.5], color: "#fff" }] }] });
+});
+test("the toy in a prompt is the same toy", () => {
+  for (const file of fs.readdirSync(new URL("../examples/", import.meta.url))) {
+    const recipe = JSON.parse(fs.readFileSync(new URL(`../examples/${file}`, import.meta.url), "utf8"));
+    assert.deepEqual(readRecipe(plainRecipe(recipe)), readRecipe(recipe), file);
+  }
 });

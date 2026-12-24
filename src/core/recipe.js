@@ -70,23 +70,32 @@ export function parseRecipe(input) {
 }
 
 const brief = (v) => String(JSON.stringify(v)).slice(0, 60);
-const KNOWN = ["shape", "size", "sides", "taper", "ridge", "profile", "points", "color", "colors", "on", "at", "outline", "facing", "shift", "mirror", "side", "turn", "text", "name"];
-// The recipe with only the fields snipfold knows and only short text. A toy can come from a stranger's
-// link, so this is the version that goes into a prompt.
+const CHOICES = { shape: [...SHAPES, ...DRAWINGS], ridge: ["side", "front"], points: SIDES, outline: OUTLINES, facing: SIDES, side: SIDES };
+const NUMBERS = ["size", "sides", "taper", "profile", "shift", "turn"], WORDS = ["name", "on", "text"];
+// The recipe with only the fields snipfold knows, each of the kind it should be. A toy can come from a
+// stranger's link, so this is the version that goes into a prompt: only names and short texts are free words.
 export function plainRecipe(raw) {
-  const short = (s) => s.replace(/\s+/g, " ").slice(0, 30);
-  const value = (v, deep = 0) => (typeof v === "string" ? short(v) : typeof v === "number" || typeof v === "boolean" ? v
-    : Array.isArray(v) && deep < 2 ? v.slice(0, 8).map((x) => value(x, deep + 1)).filter((x) => x !== undefined) : undefined);
+  const short = (v) => String(v).replace(/\s+/g, " ").trim().slice(0, 30);
+  const number = (v, deep = 0) => {
+    if (Array.isArray(v)) return deep < 2 ? v.slice(0, 8).map((x) => number(x, deep + 1)).filter((x) => x !== undefined) : undefined;
+    const n = typeof v === "string" ? parseFloat(v) : v;
+    return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+  };
+  const choice = (v, options) => { const s = String(v).trim().toLowerCase(); return options.includes(s) ? s : undefined; };
+  const paint = (v) => { const s = String(v).trim().toLowerCase(); return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(s) ? s : NAMED[s.replace(/[\s_-]/g, "")]; };
   const fields = (o) => {
-    const out = {};
-    for (const k of KNOWN) if (o?.[k] !== undefined && o[k] !== null) {
-      const v = k === "colors" ? Object.fromEntries(SIDES.filter((s) => typeof o[k][s] === "string").map((s) => [s, short(o[k][s])])) : value(o[k]);
-      if (v !== undefined) out[k] = v;
-    }
+    const out = {}, put = (k, v) => { if (v !== undefined) out[k] = v; }, has = (k) => o[k] !== undefined && o[k] !== null;
+    for (const k of WORDS) if (has(k)) put(k, short(o[k]));
+    for (const k in CHOICES) if (has(k)) put(k, choice(o[k], CHOICES[k]));
+    for (const k of NUMBERS) if (has(k)) put(k, number(o[k]));
+    if (has("at")) put("at", Array.isArray(o.at) ? number(o.at) : choice(o.at, SIDES));
+    if (has("color")) put("color", paint(o.color));
+    if (has("colors")) put("colors", Object.fromEntries(SIDES.map((s) => [s, paint(o.colors[s])]).filter(([, v]) => v)));
+    if (o.mirror === true) out.mirror = true;
     return out;
   };
   const items = (v, most) => (Array.isArray(v) ? v : v ? [v] : []).slice(0, most).filter((x) => x && typeof x === "object");
-  return { name: short(String(raw.name ?? "Paper toy")), parts: items(raw.parts, LIMITS.parts).map((p) => { const draw = items(p.draw, LIMITS.drawings).map(fields); return { ...fields(p), ...(draw.length ? { draw } : {}) }; }) };
+  return { name: short(raw.name ?? "Paper toy"), parts: items(raw.parts, LIMITS.parts).map((p) => { const draw = items(p.draw, LIMITS.drawings).map(fields); return { ...fields(p), ...(draw.length ? { draw } : {}) }; }) };
 }
 
 export function readRecipe(input) {

@@ -298,23 +298,32 @@ function parseRecipe(input) {
 }
 
 const brief = (v) => String(JSON.stringify(v)).slice(0, 60);
-const KNOWN = ["shape", "size", "sides", "taper", "ridge", "profile", "points", "color", "colors", "on", "at", "outline", "facing", "shift", "mirror", "side", "turn", "text", "name"];
-// The recipe with only the fields snipfold knows and only short text. A toy can come from a stranger's
-// link, so this is the version that goes into a prompt.
+const CHOICES = { shape: [...SHAPES, ...DRAWINGS], ridge: ["side", "front"], points: SIDES, outline: OUTLINES, facing: SIDES, side: SIDES };
+const NUMBERS = ["size", "sides", "taper", "profile", "shift", "turn"], WORDS = ["name", "on", "text"];
+// The recipe with only the fields snipfold knows, each of the kind it should be. A toy can come from a
+// stranger's link, so this is the version that goes into a prompt: only names and short texts are free words.
 function plainRecipe(raw) {
-  const short = (s) => s.replace(/\s+/g, " ").slice(0, 30);
-  const value = (v, deep = 0) => (typeof v === "string" ? short(v) : typeof v === "number" || typeof v === "boolean" ? v
-    : Array.isArray(v) && deep < 2 ? v.slice(0, 8).map((x) => value(x, deep + 1)).filter((x) => x !== undefined) : undefined);
+  const short = (v) => String(v).replace(/\s+/g, " ").trim().slice(0, 30);
+  const number = (v, deep = 0) => {
+    if (Array.isArray(v)) return deep < 2 ? v.slice(0, 8).map((x) => number(x, deep + 1)).filter((x) => x !== undefined) : undefined;
+    const n = typeof v === "string" ? parseFloat(v) : v;
+    return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+  };
+  const choice = (v, options) => { const s = String(v).trim().toLowerCase(); return options.includes(s) ? s : undefined; };
+  const paint = (v) => { const s = String(v).trim().toLowerCase(); return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(s) ? s : NAMED[s.replace(/[\s_-]/g, "")]; };
   const fields = (o) => {
-    const out = {};
-    for (const k of KNOWN) if (o?.[k] !== undefined && o[k] !== null) {
-      const v = k === "colors" ? Object.fromEntries(SIDES.filter((s) => typeof o[k][s] === "string").map((s) => [s, short(o[k][s])])) : value(o[k]);
-      if (v !== undefined) out[k] = v;
-    }
+    const out = {}, put = (k, v) => { if (v !== undefined) out[k] = v; }, has = (k) => o[k] !== undefined && o[k] !== null;
+    for (const k of WORDS) if (has(k)) put(k, short(o[k]));
+    for (const k in CHOICES) if (has(k)) put(k, choice(o[k], CHOICES[k]));
+    for (const k of NUMBERS) if (has(k)) put(k, number(o[k]));
+    if (has("at")) put("at", Array.isArray(o.at) ? number(o.at) : choice(o.at, SIDES));
+    if (has("color")) put("color", paint(o.color));
+    if (has("colors")) put("colors", Object.fromEntries(SIDES.map((s) => [s, paint(o.colors[s])]).filter(([, v]) => v)));
+    if (o.mirror === true) out.mirror = true;
     return out;
   };
   const items = (v, most) => (Array.isArray(v) ? v : v ? [v] : []).slice(0, most).filter((x) => x && typeof x === "object");
-  return { name: short(String(raw.name ?? "Paper toy")), parts: items(raw.parts, LIMITS.parts).map((p) => { const draw = items(p.draw, LIMITS.drawings).map(fields); return { ...fields(p), ...(draw.length ? { draw } : {}) }; }) };
+  return { name: short(raw.name ?? "Paper toy"), parts: items(raw.parts, LIMITS.parts).map((p) => { const draw = items(p.draw, LIMITS.drawings).map(fields); return { ...fields(p), ...(draw.length ? { draw } : {}) }; }) };
 }
 
 function readRecipe(input) {
@@ -1744,7 +1753,7 @@ const { EXAMPLES } = m16;
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let current = null, problems = [], failedText = "", playing = null, spinning = !calm;
+let current = null, problems = [], failed = null, playing = null, spinning = !calm;
 
 let viewer = null;
 try { viewer = createViewer($("stage")); } catch (e) { console.error(e); }
@@ -1775,11 +1784,11 @@ function open(input, { play = true, shelf = null, link = false } = {}) {
   let recipe, made;
   try { recipe = parseRecipe(input); made = build(recipe, { paper: $("paper").value }); } catch (e) {
     if (!(e instanceof RecipeError)) console.error(e);
-    failedText = link ? "" : typeof input === "string" ? input : JSON.stringify(input);
+    failed = link ? null : input;
     showTrouble("This recipe needs a fix first", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."], !link); // no fix request around text a stranger wrote
     return false;
   }
-  current = { recipe, ...made }; failedText = "";
+  current = { recipe, link, ...made }; failed = null;
   showTrouble("This toy won't go together yet", made.toy.problems);
   $("tips").replaceChildren(...made.toy.tips.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   const n = made.layout.pieces.length, s = made.layout.sheets.length;
@@ -1846,7 +1855,7 @@ stage.addEventListener("wheel", (e) => { if (!viewer || innerWidth <= 820) retur
 const mode = () => document.querySelector("[name=mode]:checked").value;
 document.querySelectorAll("[name=mode]").forEach((r) => (r.onchange = () => { $("wish").placeholder = mode() === "new" ? "Our dog Biscuit, a sausage dog in a red scarf" : "Give it a party hat and longer arms"; }));
 $("copy").onclick = () => copy(mode() === "change" && current ? changePrompt($("wish").value, current.recipe) : chatPrompt($("wish").value), "Copied. Now paste it into your AI.");
-$("fix").onclick = () => copy(fixPrompt(problems, failedText || current?.recipe), "Copied. Paste it into the same chat.");
+$("fix").onclick = () => copy(fixPrompt(problems, failed ?? current?.recipe), "Copied. Paste it into the same chat.");
 let typing;
 function readAnswer() {
   const value = $("answer").value;
@@ -1856,7 +1865,7 @@ function readAnswer() {
 $("answer").addEventListener("paste", () => setTimeout(readAnswer));
 $("answer").addEventListener("input", (e) => { clearTimeout(typing); if (e.inputType !== "insertFromPaste") typing = setTimeout(readAnswer, 700); });
 
-$("paper").onchange = () => { if (current) open(current.recipe, { play: false, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
+$("paper").onchange = () => { if (current) open(current.recipe, { play: false, link: current.link, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
 $("pdf").onclick = () => {
   if (!current) return;
   const a = document.createElement("a"), url = URL.createObjectURL(new Blob([pdfOf(current)], { type: "application/pdf" }));
