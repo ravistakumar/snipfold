@@ -119,14 +119,14 @@ export function readRecipe(input) {
     if (/^#[0-9a-f]{3}$/.test(s)) return "#" + [...s.slice(1)].map((c) => c + c).join("");
     const known = NAMED[s.replace(/[\s_-]/g, "")];
     if (known) return known;
-    say(where, `"${String(v).slice(0, 30)}" isn't a colour snipfold knows. Use a code such as "#ffcc00"`);
+    say(where, `"${String(v).replace(/\s+/g, " ").slice(0, 30)}" isn't a colour snipfold knows. Use a code such as "#ffcc00"`);
     return fallback;
   };
   const pick = (v, options, where, fallback) => {
     if (v === undefined || v === null) return fallback;
-    const s = String(v).trim().toLowerCase();
+    const s = String(v).replace(/\s+/g, " ").trim().toLowerCase();
     if (options.includes(s)) return s;
-    say(where, `"${String(v).slice(0, 30)}" isn't one of: ${options.join(", ")}`);
+    say(where, `"${String(v).replace(/\s+/g, " ").slice(0, 30)}" isn't one of: ${options.join(", ")}`);
     return fallback;
   };
 
@@ -136,7 +136,7 @@ export function readRecipe(input) {
   const parts = [], names = new Set();
   raw.parts.forEach((p, i) => {
     if (!p || typeof p !== "object") { say(`Part ${i + 1}`, "should be an object in curly braces"); return; }
-    const name = String(p.name ?? `part ${i + 1}`).trim().toLowerCase().slice(0, 30), at = `Part "${name}"`;
+    const name = String(p.name ?? `part ${i + 1}`).replace(/\s+/g, " ").trim().toLowerCase().slice(0, 30), at = `Part "${name}"`;
     if (names.has(name)) say(at, "there are two parts with this name. Give each part its own name");
     names.add(name);
     const shape = pick(p.shape, SHAPES, `${at}, shape`, "box");
@@ -171,7 +171,7 @@ export function readRecipe(input) {
       }
     }
     if (p.on !== undefined && p.on !== null) {
-      part.on = String(p.on).trim().toLowerCase().slice(0, 30);
+      part.on = String(p.on).replace(/\s+/g, " ").trim().toLowerCase().slice(0, 30);
       part.at = pick(p.at, SIDES, `${at}, at`, "top");
     } else if (i > 0) say(at, `needs "on" with the name of the part it is glued to`);
     if (flat) {

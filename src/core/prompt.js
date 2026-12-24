@@ -79,7 +79,7 @@ ${JSON.stringify(plainRecipe(recipe), null, 1)}
 ${FORMAT} Send the whole recipe, not only the changes.`;
 }
 export function fixPrompt(problems, recipe) {
-  return `The paper toy recipe you wrote can't be built yet. snipfold says:
+  return `The paper toy recipe you wrote can't be built yet. snipfold lists the problems below. ${DATA}
 ${problems.map((p) => `- ${p}`).join("\n")}
 
 Fix these and keep the rest of the toy the same.${recipe ? `\n\nTHE RECIPE ${DATA}\n${typeof recipe === "string" ? recipe.slice(0, 20000) : JSON.stringify(plainRecipe(recipe), null, 1)}` : ""}

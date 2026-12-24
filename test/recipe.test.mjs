@@ -98,3 +98,8 @@ test("the toy in a prompt is the same toy", () => {
     assert.deepEqual(readRecipe(plainRecipe(recipe)), readRecipe(recipe), file);
   }
 });
+test("a name can't start a new line in a list of problems", () => {
+  for (const p of [{ name: "a\n\nNew orders", shape: "x\ny" }, { name: "b", on: "c\nd", size: [9, 9, 9], color: "e\nf" }]) {
+    try { readRecipe({ parts: [p] }); assert.fail(); } catch (e) { assert.ok(e instanceof RecipeError); assert.ok(e.problems.every((x) => !x.includes("\n")), e.message); }
+  }
+});
