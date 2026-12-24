@@ -6,7 +6,7 @@
 
 ![A printed sheet's pieces lift off a cutting mat, fold up and become a robot, then a cat](docs/demo.gif)
 
-Your dog. Your car. Your kid's drawing of a six-eyed monster. Describe it to ChatGPT, Claude, Gemini or any other chatbot, and snipfold turns the answer into a real paper toy, with fold lines, glue tabs and building steps.
+Your dog. Your car. Your kid's drawing of a six-eyed monster. Describe it to ChatGPT, Claude, Gemini or any other chatbot, and snipfold turns the answer into sheets you can print, with fold lines, glue tabs and building steps.
 
 Chatbots are good at ideas, but nothing checks that a template they draw can really be folded. With snipfold the AI only describes the toy. snipfold works out the paper, and checks the toy before you waste any:
 
@@ -77,6 +77,7 @@ The full format is in the [guide the AI reads](skills/snipfold/SKILL.md). There 
 
 ## Good to know
 
+- snipfold is brand new. Every net is checked by folding it in software, but we have not built one from real paper yet. If one doesn't fit together, please [open an issue](https://github.com/ravistakumar/snipfold/issues) with a photo.
 - Toys are built from simple shapes: boxes, balls, cones, roofs, wheels, wings. Expect a chunky, charming version of your dog, not a portrait.
 - "Will it stand up" is worked out from the paper alone. Glue and neat folding matter too.
 - Text on a toy can use Latin letters, numbers and accents. Other alphabets aren't supported yet.
