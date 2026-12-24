@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>snipfold: ask any AI for a paper toy</title>
+<meta name="description" content="Ask any AI for a paper toy. Print it, cut it, fold it. Free, open source, and it runs on your own device.">
+<meta name="theme-color" content="#0b4a44">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5a52'/%3E%3Cpath d='M16 5 27 11 16 17 5 11z' fill='%23ffd23f'/%3E%3Cpath d='M5 11 16 17V28L5 22z' fill='%23f08a24'/%3E%3Cpath d='M27 11 16 17V28L27 22z' fill='%23fff'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="stage" aria-label="3D view of the toy. Drag to turn it."></canvas>
+<p id="nogl" hidden>This browser can't show the 3D view, but you can still make a toy and download it.</p>
+
+<aside id="panel">
+  <header>
+    <h1>snipfold</h1>
+    <p>Ask any AI for a paper toy.<br>Print it, cut it, fold it.</p>
+  </header>
+
+  <section>
+    <h2><b>1</b> What should it be?</h2>
+    <div class="switch" role="radiogroup" aria-label="Start new or change this toy">
+      <label><input type="radio" name="mode" value="new" checked><span>A new toy</span></label>
+      <label><input type="radio" name="mode" value="change"><span>Change this one</span></label>
+    </div>
+    <textarea id="wish" rows="2" maxlength="600" aria-label="Your idea" placeholder="Our dog Biscuit, a sausage dog in a red scarf"></textarea>
+    <button id="copy" class="main">Copy it for my AI</button>
+    <p class="hint">Now paste it into <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>, <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> or any other chatbot.</p>
+  </section>
+
+  <section>
+    <h2><b>2</b> Bring back the answer</h2>
+    <p class="hint">Copy its whole answer and paste it here.</p>
+    <textarea id="answer" rows="3" spellcheck="false" aria-label="Your AI's answer" placeholder="Paste the answer here"></textarea>
+    <div id="trouble" role="alert" hidden>
+      <h3></h3>
+      <ul></ul>
+      <button id="fix">Copy a fix request for my AI</button>
+    </div>
+  </section>
+
+  <section>
+    <h2><b>3</b> Print it</h2>
+    <div class="row">
+      <button id="pdf" class="main">Download the PDF</button>
+      <select id="paper" aria-label="Paper size"><option value="a4">A4</option><option value="letter">US Letter</option></select>
+    </div>
+    <p class="hint" id="facts"></p>
+    <ul id="tips"></ul>
+    <button id="share" class="quiet">Share this toy</button>
+  </section>
+</aside>
+
+<div id="dock">
+  <div id="fold">
+    <button id="play" aria-label="Play the folding"></button>
+    <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="From flat paper to finished toy">
+  </div>
+  <nav id="shelf" aria-label="Example toys"></nav>
+</div>
+<div id="toast" role="status"></div>
+<script type="module">/*SCRIPT*/</script>
+</body>
+</html>

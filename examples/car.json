@@ -1,0 +1,26 @@
+{
+  "name": "Zippy the Car", "short": "Car",
+  "parts": [
+    { "name": "base", "shape": "box", "size": [44, 22, 90], "color": "#e23b3b",
+      "draw": [
+        { "shape": "circle", "size": 0.48, "at": [0.68, 0.15], "color": "#fff3b0", "mirror": true },
+        { "shape": "smile", "size": [0.9, 0.3], "at": [0, -0.25], "color": "#4a0f12" },
+        { "shape": "line", "size": [3, 0.14], "side": "left", "at": [0, 0.25], "color": "#ffffff" },
+        { "shape": "line", "size": [3, 0.14], "side": "right", "at": [0, 0.25], "color": "#ffffff" },
+        { "shape": "circle", "size": 0.3, "side": "back", "at": [0.72, 0.15], "color": "#ff9d8a", "mirror": true },
+        { "shape": "text", "text": "ZIPPY", "size": [1, 0.32], "side": "back", "at": [0, -0.3], "color": "#ffffff" }
+      ] },
+    { "name": "cabin", "shape": "box", "size": [38, 22, 48], "taper": 0.72, "color": "#e23b3b", "on": "base", "at": "top", "shift": [0, -6],
+      "draw": [
+        { "shape": "rectangle", "size": [1.25, 0.72], "color": "#a9dcf3" },
+        { "shape": "eyes", "size": 0.55, "at": [0.36, 0] },
+        { "shape": "rectangle", "size": [1.25, 0.72], "side": "back", "color": "#a9dcf3" },
+        { "shape": "rectangle", "size": [0.68, 0.72], "at": [0.4, 0], "side": "left", "color": "#a9dcf3", "mirror": true },
+        { "shape": "rectangle", "size": [0.68, 0.72], "at": [0.4, 0], "side": "right", "color": "#a9dcf3", "mirror": true }
+      ] },
+    { "name": "front wheel", "shape": "cylinder", "size": [10, 24, 24], "points": "left", "color": "#2a2d35", "on": "base", "at": "left", "shift": [27, -6], "mirror": true,
+      "draw": [ { "shape": "circle", "size": 0.5, "side": "left", "color": "#d5dae2" } ] },
+    { "name": "back wheel", "shape": "cylinder", "size": [10, 24, 24], "points": "left", "color": "#2a2d35", "on": "base", "at": "left", "shift": [-27, -6], "mirror": true,
+      "draw": [ { "shape": "circle", "size": 0.5, "side": "left", "color": "#d5dae2" } ] }
+  ]
+}

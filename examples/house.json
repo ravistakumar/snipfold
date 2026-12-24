@@ -1,0 +1,22 @@
+{
+  "name": "Little Red House", "short": "House",
+  "parts": [
+    { "name": "walls", "shape": "box", "size": [66, 44, 50], "color": "#f6e3c0",
+      "draw": [
+        { "shape": "rectangle", "size": [0.36, 0.66], "at": [0, -0.34], "color": "#b5452f" },
+        { "shape": "circle", "size": 0.05, "at": [0.08, -0.36], "color": "#ffd23f" },
+        { "shape": "rectangle", "size": [0.36, 0.36], "at": [0.62, 0.1], "color": "#ffffff", "mirror": true },
+        { "shape": "rectangle", "size": [0.28, 0.28], "at": [0.62, 0.1], "color": "#8fd0f2", "mirror": true },
+        { "shape": "line", "size": [0.3, 0.035], "at": [0.62, 0.1], "color": "#ffffff", "mirror": true },
+        { "shape": "line", "size": [0.035, 0.3], "at": [0.62, 0.1], "color": "#ffffff", "mirror": true },
+        { "shape": "rectangle", "size": [0.5, 0.42], "side": "left", "color": "#8fd0f2" },
+        { "shape": "rectangle", "size": [0.5, 0.42], "side": "right", "color": "#8fd0f2" },
+        { "shape": "heart", "size": 0.4, "side": "back", "color": "#d93a3a" }
+      ] },
+    { "name": "roof", "shape": "roof", "size": [76, 32, 60], "color": "#c8432f", "on": "walls", "at": "top" },
+    { "name": "garden", "shape": "box", "size": [96, 10, 86], "color": "#6dbb5b", "on": "walls", "at": "bottom", "shift": [0, 14] },
+    { "name": "tree", "shape": "cone", "size": [18, 34, 18], "color": "#2f7d43", "on": "garden", "at": "top", "shift": [34, 25] },
+    { "name": "letterbox", "shape": "box", "size": [10, 16, 12], "color": "#2f6fd0", "on": "garden", "at": "top", "shift": [-34, 28],
+      "draw": [ { "shape": "line", "size": [0.6, 0.1], "at": [0, 0.4], "color": "#ffffff" } ] }
+  ]
+}

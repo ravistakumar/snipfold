@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { build } from "../src/core/index.js";
+import { parseRecipe, readRecipe, RecipeError } from "../src/core/recipe.js";
+import { EXAMPLE, chatPrompt, fixPrompt } from "../src/core/prompt.js";
+
+const box = { name: "body", size: [40, 40, 40] };
+const problems = (...parts) => { try { return build({ parts: [box, ...parts] }).toy.problems.join("\n"); } catch (e) { assert.ok(e instanceof RecipeError, e.stack); return e.problems.join("\n"); } };
+const tips = (...parts) => build({ parts }).toy.tips.join("\n");
+
+test("reads the messy ways chatbots answer", () => {
+  const good = '{ "name": "A", "parts": [ { "name": "body", "size": [40, 40, 40] } ] }';
+  for (const text of [good, `Here is your {cute} toy!\n\`\`\`json\n${good}\n\`\`\`\nEnjoy {it}.`, good.replace("] } ] }", "], }, ], // done\n }"), good.replace(/"/g, "\u201c"), good.replace("{ ", "{ /* hi */ "), good.replace("] } ] }", "] // size\n } ] }")]) {
+    assert.equal(parseRecipe(text).parts.length, 1, text);
+  }
+  assert.equal(parseRecipe('{"name":"http://x.y, }","parts":[1]}').name, "http://x.y, }");
+});
+test("says so when there is no recipe or it is cut off", () => {
+  assert.throws(() => parseRecipe("I can't do that."), /no recipe/);
+  assert.throws(() => parseRecipe('{"parts": [ {"name": "a"'), /cut off/);
+  for (const bad of ["", "{}", "null", "{{{{", '{"parts": 3}', '{"parts": []}', '{"parts": [null]}', "[]"]) assert.throws(() => readRecipe(bad), RecipeError, bad);
+});
+test("names every mistake at once, with the part it is in", () => {
+  const p = problems({ name: "ear", shape: "blob", size: [1, 2], on: "hat", at: "up", color: "sparkly" });
+  for (const word of [/shape: "blob"/, /size/, /at: "up"/, /"sparkly"/, /no part with that name/]) assert.match(p, word);
+});
+test("refuses toys that can't be glued together", () => {
+  assert.match(problems({ name: "cone", shape: "cone", size: [30, 30, 30], on: "body" }, { name: "hat", size: [10, 10, 10], on: "cone" }), /hat.*nothing to sit on/);
+  assert.match(problems({ name: "far", size: [20, 20, 20], on: "body", shift: [60, 0] }), /barely touches/);
+  assert.match(problems({ name: "spike", shape: "cone", size: [20, 20, 20], on: "body", points: "bottom" }), /point, an edge or a slope/);
+  assert.match(problems({ name: "ear", shape: "flat", size: [30, 20], on: "body", shift: [18, 0] }), /hangs over the edge/);
+  assert.match(problems({ name: "arm", size: [20, 40, 20], on: "body", at: "left" }, { name: "hat", size: [70, 20, 40], on: "body", shift: [0, 0] }), /^$/);
+  assert.match(problems({ name: "a", size: [20, 20, 20], on: "body" }, { name: "b", size: [20, 20, 20], on: "body", shift: [10, 0] }), /run into each other by 10\.0 mm/);
+  assert.match(problems({ name: "a", size: [20, 20, 20], on: "b" }, { name: "b", size: [20, 20, 20], on: "a" }), /in a circle/);
+  assert.match(problems({ name: "a", size: [20, 20, 20], on: "body", mirror: true }), /both copies land in the same place/);
+});
+test("a leaning side takes a part, which leans along with it", () => {
+  const { toy } = build({ parts: [{ ...box, taper: 0.8 }, { name: "paw", size: [10, 10, 10], on: "body", at: "front" }] });
+  assert.deepEqual(toy.problems, []);
+  assert.ok(toy.parts[1].faces.some((f) => f.normal[1] > 0.05 && f.normal[2] > 0.9));
+});
+test("warns when a toy would fall over", () => {
+  assert.match(tips({ name: "foot", size: [20, 20, 20] }, { name: "beam", size: [100, 20, 20], on: "foot", shift: [40, 0] }), /tip over to the right/);
+  assert.match(tips({ name: "foot", size: [20, 20, 20] }, { name: "head", size: [20, 20, 90], on: "foot", shift: [0, 35] }), /tip over forwards/);
+  assert.equal(tips(box), "");
+});
+test("mirror swaps sides, shifts and drawings", () => {
+  const { parts } = readRecipe({ parts: [box, { name: "arm", size: [10, 20, 10], on: "body", at: "left", points: "left", shift: [3, 4], mirror: true, draw: [{ shape: "star", side: "left", at: [0.5, 0], turn: 10 }] }] });
+  const [, l, r] = parts;
+  assert.deepEqual([l.name, r.name, r.at, r.points, r.shift], ["arm left", "arm right", "right", "right", [3, 4]]);
+  assert.deepEqual([r.draw[0].side, r.draw[0].at, r.draw[0].turn], ["right", [-0.5, 0], -10]);
+});
+test("survives nonsense without crashing", () => {
+  let seed = 7;
+  const r = (n) => (seed = (seed * 48271) % 2147483647) % n, any = [null, -1, 0, 1e9, NaN, "", "x", [], {}, [1, 2, 3], "top", "ball", true];
+  const keys = ["name", "shape", "size", "on", "at", "shift", "taper", "sides", "profile", "points", "color", "colors", "outline", "facing", "mirror", "draw"];
+  for (let i = 0; i < 1500; i++) {
+    const p = { name: "p", size: [20, 20, 20], on: "body" };
+    for (let k = 0; k < 3; k++) p[keys[r(keys.length)]] = any[r(any.length)];
+    try { build({ parts: [box, p] }); } catch (e) { assert.ok(e instanceof RecipeError, `${JSON.stringify(p)}\n${e.stack}`); }
+  }
+});
+test("the example in the prompt can be built, and the prompts carry the wish and the problems", () => {
+  const { toy } = build(EXAMPLE);
+  assert.deepEqual([toy.problems, toy.tips], [[], []]);
+  assert.match(chatPrompt("a llama"), /a llama/);
+  assert.match(fixPrompt(["Too thin"], { parts: [] }), /Too thin/);
+});

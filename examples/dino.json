@@ -1,0 +1,24 @@
+{
+  "name": "Rex the Dinosaur", "short": "Dinosaur",
+  "parts": [
+    { "name": "body", "shape": "box", "size": [36, 48, 40], "taper": 0.72, "color": "#5fb35a",
+      "draw": [
+        { "shape": "circle", "size": [0.72, 1.15], "at": [0, -0.1], "color": "#f4e9a8" },
+        { "shape": "circle", "size": 0.2, "side": "left", "at": [0.2, 0.3], "color": "#3d8a3f" },
+        { "shape": "circle", "size": 0.28, "side": "left", "at": [-0.35, -0.2], "color": "#3d8a3f" },
+        { "shape": "circle", "size": 0.2, "side": "right", "at": [-0.2, 0.3], "color": "#3d8a3f" },
+        { "shape": "circle", "size": 0.28, "side": "right", "at": [0.35, -0.2], "color": "#3d8a3f" }
+      ] },
+    { "name": "head", "shape": "box", "size": [38, 30, 48], "color": "#5fb35a", "on": "body", "at": "top", "shift": [0, 10],
+      "draw": [
+        { "shape": "eyes", "size": 0.4, "at": [0.48, 0.3] },
+        { "shape": "rectangle", "size": [1.05, 0.26], "at": [0, -0.55], "color": "#7a1f2b" },
+        { "shape": "triangle", "size": [0.17, 0.2], "at": [0.6, -0.49], "turn": 180, "color": "#ffffff", "mirror": true },
+        { "shape": "triangle", "size": [0.17, 0.2], "at": [0.22, -0.49], "turn": 180, "color": "#ffffff", "mirror": true }
+      ] },
+    { "name": "crest", "shape": "flat", "outline": "spike", "size": [18, 15], "facing": "left", "color": "#f08a24", "on": "head", "at": "top", "shift": [0, 8] },
+    { "name": "back crest", "shape": "flat", "outline": "spike", "size": [16, 12], "facing": "left", "color": "#f08a24", "on": "head", "at": "top", "shift": [0, -13] },
+    { "name": "arm", "shape": "box", "size": [8, 8, 17], "color": "#3d8a3f", "on": "chest", "at": "left", "shift": [6, 0], "mirror": true },
+    { "name": "chest", "shape": "box", "size": [30, 10, 12], "color": "#5fb35a", "on": "body", "at": "front", "shift": [0, 0] }
+  ]
+}

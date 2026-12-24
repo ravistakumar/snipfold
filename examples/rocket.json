@@ -1,0 +1,15 @@
+{
+  "name": "Moonshot", "short": "Rocket",
+  "parts": [
+    { "name": "hull", "shape": "cylinder", "size": [42, 70, 42], "color": "#f4f4f2",
+      "draw": [
+        { "shape": "circle", "size": 0.86, "at": [0, 0.45], "color": "#d93a3a" },
+        { "shape": "circle", "size": 0.62, "at": [0, 0.45], "color": "#8fd0f2" },
+        { "shape": "star", "size": 0.55, "at": [0, -0.35], "color": "#f3b71b" }
+      ] },
+    { "name": "nose", "shape": "turned", "size": [42, 42, 42], "profile": [[0, 1], [0.45, 0.74], [1, 0]], "color": "#d93a3a", "on": "hull", "at": "top" },
+    { "name": "fin", "shape": "flat", "outline": "wing", "size": [40, 24], "color": "#d93a3a", "on": "hull", "at": "left", "shift": [0, -13], "mirror": true },
+    { "name": "tail fin", "shape": "flat", "outline": "wing", "size": [40, 24], "facing": "left", "color": "#d93a3a", "on": "hull", "at": "back", "shift": [0, -13] },
+    { "name": "engine", "shape": "cylinder", "size": [34, 18, 34], "taper": 0.7, "points": "top", "color": "#4a5160", "on": "hull", "at": "bottom" }
+  ]
+}

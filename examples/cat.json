@@ -1,0 +1,30 @@
+{
+  "name": "Mochi the Cat", "short": "Cat",
+  "parts": [
+    { "name": "body", "shape": "box", "size": [40, 34, 34], "taper": 0.86, "color": "#f2994a",
+      "draw": [
+        { "shape": "circle", "size": [0.62, 0.8], "at": [0, -0.25], "color": "#fff3e0" },
+        { "shape": "line", "size": [0.3, 0.09], "side": "left", "at": [0, 0.5], "color": "#c9672a" },
+        { "shape": "line", "size": [0.42, 0.09], "side": "left", "at": [0, 0.2], "color": "#c9672a" },
+        { "shape": "line", "size": [0.3, 0.09], "side": "right", "at": [0, 0.5], "color": "#c9672a" },
+        { "shape": "line", "size": [0.42, 0.09], "side": "right", "at": [0, 0.2], "color": "#c9672a" }
+      ] },
+    { "name": "head", "shape": "box", "size": [50, 36, 34], "color": "#f2994a", "on": "body", "at": "top", "shift": [0, 4],
+      "draw": [
+        { "shape": "circle", "size": [0.62, 0.42], "at": [0, -0.5], "color": "#fff3e0" },
+        { "shape": "eyes", "size": 0.32, "at": [0.5, 0.18] },
+        { "shape": "triangle", "size": [0.13, 0.1], "at": [0, -0.22], "turn": 180, "color": "#e0607e" },
+        { "shape": "smile", "size": [0.18, 0.09], "at": [-0.125, -0.42] },
+        { "shape": "smile", "size": [0.18, 0.09], "at": [0.125, -0.42] },
+        { "shape": "line", "size": [0.3, 0.025], "at": [0.72, -0.3], "turn": -8, "mirror": true },
+        { "shape": "line", "size": [0.3, 0.025], "at": [0.72, -0.48], "turn": 8, "mirror": true },
+        { "shape": "line", "size": [0.06, 0.24], "at": [0, 0.76], "color": "#c9672a" },
+        { "shape": "line", "size": [0.06, 0.18], "at": [0.17, 0.82], "color": "#c9672a", "mirror": true }
+      ] },
+    { "name": "ear", "shape": "flat", "outline": "triangle", "size": [18, 17], "color": "#f2994a", "on": "head", "at": "top", "shift": [-15, 4], "mirror": true,
+      "draw": [ { "shape": "triangle", "size": 0.5, "at": [0, -0.25], "color": "#f7b7c5" } ] },
+    { "name": "paw", "shape": "box", "size": [14, 11, 13], "color": "#fff3e0", "on": "body", "at": "front", "shift": [-10, -11.5], "mirror": true,
+      "draw": [ { "shape": "line", "size": [0.05, 0.35], "at": [0.25, -0.5], "color": "#8a5a37", "mirror": true } ] },
+    { "name": "tail", "shape": "flat", "outline": "leaf", "size": [22, 34], "facing": "left", "color": "#c9672a", "on": "body", "at": "back", "shift": [0, 0] }
+  ]
+}

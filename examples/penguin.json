@@ -1,0 +1,16 @@
+{
+  "name": "Pebble the Penguin", "short": "Penguin",
+  "parts": [
+    { "name": "body", "shape": "box", "size": [44, 52, 38], "taper": 0.9, "color": "#27364f",
+      "draw": [
+        { "shape": "circle", "size": [0.8, 1.25], "at": [0, -0.35], "color": "#ffffff" },
+        { "shape": "heart", "size": 0.22, "at": [-0.35, 0.05], "color": "#ff7d73" }
+      ] },
+    { "name": "head", "shape": "ball", "size": [46, 38, 44], "color": "#27364f", "on": "body", "at": "top" },
+    { "name": "face", "shape": "box", "size": [38, 20, 6], "color": "#ffffff", "on": "head", "at": "front",
+      "draw": [ { "shape": "eyes", "size": 0.62, "at": [0.6, 0.1], "color": "#1d1d1f" } ] },
+    { "name": "beak", "shape": "pyramid", "size": [13, 10, 15], "points": "front", "color": "#f08a24", "on": "face", "at": "front", "shift": [0, -3] },
+    { "name": "flipper", "shape": "flat", "outline": "wing", "size": [34, 17], "color": "#1b2740", "on": "body", "at": "left", "shift": [0, 3], "mirror": true },
+    { "name": "foot", "shape": "box", "size": [18, 10, 30], "color": "#f08a24", "on": "body", "at": "bottom", "shift": [-11, 7], "mirror": true }
+  ]
+}

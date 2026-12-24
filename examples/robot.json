@@ -1,0 +1,23 @@
+{
+  "name": "Bolt the Robot", "short": "Robot",
+  "parts": [
+    { "name": "body", "shape": "box", "size": [42, 40, 30], "color": "#4aa3c7",
+      "draw": [
+        { "shape": "rectangle", "size": [0.8, 0.55], "at": [0, 0.15], "color": "#24485c" },
+        { "shape": "heart", "size": 0.3, "at": [-0.35, 0.15], "color": "#ff6b5e" },
+        { "shape": "circle", "size": 0.1, "at": [0.2, 0.35], "color": "#ffd23f" },
+        { "shape": "circle", "size": 0.1, "at": [0.45, 0.35], "color": "#7ddf90" },
+        { "shape": "rectangle", "size": [0.36, 0.07], "at": [0.32, 0.02], "color": "#cfe8f2" }
+      ] },
+    { "name": "head", "shape": "box", "size": [36, 28, 28], "color": "#8fd0e6", "on": "body", "at": "top",
+      "draw": [
+        { "shape": "eyes", "size": 0.36, "at": [0.42, 0.15] },
+        { "shape": "smile", "size": 0.5, "at": [0, -0.5] }
+      ] },
+    { "name": "antenna", "shape": "flat", "outline": "star", "size": [16, 18], "color": "#ffd23f", "on": "head", "at": "top" },
+    { "name": "ear", "shape": "box", "size": [10, 14, 14], "color": "#ff6b5e", "on": "head", "at": "left", "mirror": true },
+    { "name": "arm", "shape": "box", "size": [11, 30, 12], "color": "#8fd0e6", "on": "body", "at": "left", "shift": [0, 2], "mirror": true,
+      "colors": { "bottom": "#ff6b5e" } },
+    { "name": "leg", "shape": "box", "size": [15, 16, 20], "color": "#24485c", "on": "body", "at": "bottom", "shift": [-11, 2], "mirror": true }
+  ]
+}

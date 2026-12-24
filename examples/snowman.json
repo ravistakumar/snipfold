@@ -1,0 +1,20 @@
+{
+  "name": "Frosty Fred", "short": "Snowman",
+  "parts": [
+    { "name": "belly", "shape": "ball", "size": [60, 50, 60], "color": "#ffffff",
+      "draw": [
+        { "shape": "circle", "size": 0.2, "at": [0, 0.5], "color": "#27364f" },
+        { "shape": "circle", "size": 0.2, "at": [0, -0.35], "color": "#27364f" }
+      ] },
+    { "name": "scarf", "shape": "cylinder", "size": [38, 10, 38], "color": "#d93a3a", "on": "belly", "at": "top" },
+    { "name": "head", "shape": "ball", "size": [46, 40, 46], "color": "#ffffff", "on": "scarf", "at": "top",
+      "draw": [
+        { "shape": "circle", "size": 0.2, "at": [0.72, 0.5], "color": "#27364f", "mirror": true },
+        { "shape": "smile", "size": [0.9, 0.26], "at": [0, -0.78], "color": "#27364f" }
+      ] },
+    { "name": "nose", "shape": "pyramid", "size": [10, 10, 16], "points": "front", "color": "#f08a24", "on": "head", "at": "front" },
+    { "name": "brim", "shape": "cylinder", "size": [40, 6, 40], "color": "#27364f", "on": "head", "at": "top" },
+    { "name": "hat", "shape": "cylinder", "size": [28, 24, 28], "color": "#27364f", "on": "brim", "at": "top" },
+    { "name": "arm", "shape": "flat", "outline": "leaf", "size": [16, 26], "color": "#8a5a37", "on": "belly", "at": "left", "mirror": true }
+  ]
+}
