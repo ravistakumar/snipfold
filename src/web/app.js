@@ -33,12 +33,12 @@ function showTrouble(title, list, fixable = true) {
 }
 
 // Builds a toy from an object or a chatbot's answer. Returns false if it can't be read at all.
-function open(input, { play = true, shelf = null } = {}) {
+function open(input, { play = true, shelf = null, link = false } = {}) {
   let recipe, made;
   try { recipe = parseRecipe(input); made = build(recipe, { paper: $("paper").value }); } catch (e) {
     if (!(e instanceof RecipeError)) console.error(e);
-    failedText = typeof input === "string" ? input : JSON.stringify(input);
-    showTrouble("This recipe needs a fix first", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."]);
+    failedText = link ? "" : typeof input === "string" ? input : JSON.stringify(input);
+    showTrouble("This recipe needs a fix first", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."], !link); // no fix request around text a stranger wrote
     return false;
   }
   current = { recipe, ...made }; failedText = "";
@@ -135,7 +135,14 @@ async function pack(recipe) {
 }
 async function unpack(s) {
   const bytes = Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(await squeeze(new DecompressionStream("deflate-raw"), bytes));
+  // A small link can unpack into gigabytes, so stop as soon as it is longer than any recipe.
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(), decoder = new TextDecoder();
+  let out = "";
+  for (let part; !(part = await reader.read()).done;) {
+    out += decoder.decode(part.value, { stream: true });
+    if (out.length > 200000) { reader.cancel(); throw new Error("too long"); }
+  }
+  return out + decoder.decode();
 }
 const online = location.protocol.startsWith("http");
 $("share").textContent = online ? "Copy a link to this toy" : "Copy this toy to send to a friend";
@@ -147,7 +154,7 @@ $("share").onclick = async () => {
 async function fromLink() {
   const m = location.hash.match(/^#toy=([\w-]+)/);
   if (!m) return false;
-  try { return open(await unpack(m[1])); } catch { showTrouble("This link is broken", ["Part of the link is missing. Ask for it again, or start a new toy."], false); return false; }
+  try { if (m[1].length > 60000) throw new Error("too long"); return open(await unpack(m[1]), { link: true }); } catch { showTrouble("This link is broken", ["Part of the link is missing. Ask for it again, or start a new toy."], false); return false; }
 }
 addEventListener("hashchange", fromLink);
 

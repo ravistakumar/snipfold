@@ -2,7 +2,9 @@
 const PT = 72 / 25.4;
 const n = (x) => { const s = x.toFixed(4).replace(/\.?0+$/, ""); return s === "-0" ? "0" : s; };
 const rgb = (hex) => [1, 3, 5].map((i) => n(parseInt(hex.slice(i, i + 2), 16) / 255)).join(" ");
-const escape = (s) => s.replace(/[\\()]/g, "\\$&");
+// Only characters that fit in one byte get through, so nothing can turn into a bracket when the file is written.
+const latin = (s) => s.replace(/[^\x20-\x7e\xa0-\xff]/g, "");
+const escape = (s) => latin(s).replace(/[\\()]/g, "\\$&");
 const trace = (d) => d.map(([c, ...p]) => (c === "Z" ? "h" : `${p.map(n).join(" ")} ${{ M: "m", L: "l", C: "c" }[c]}`)).join("\n");
 
 import { textWidth } from "./font.js";
@@ -23,7 +25,7 @@ function write(items, out, alphas) {
       if (o.stroke) out.push(`${rgb(o.stroke)} RG ${n(o.w)} w 1 j 1 J`, o.dash ? `0 J [${o.dash.map(n).join(" ")}] 0 d` : "[] 0 d");
       out.push(trace(o.d), o.fill && o.stroke ? "B" : o.fill ? "f" : "S", "Q");
     } else {
-      const x = o.x - (o.anchor === "middle" ? textWidth(o.text, o.size, o.bold) / 2 : 0);
+      const x = o.x - (o.anchor === "middle" ? textWidth(latin(o.text), o.size, o.bold) / 2 : 0);
       out.push(`BT /${o.bold ? "B" : "R"} ${n(o.size)} Tf ${rgb(o.fill)} rg ${n(x)} ${n(o.y)} Td (${escape(o.text)}) Tj ET`);
     }
   }

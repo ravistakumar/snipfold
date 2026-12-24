@@ -20,8 +20,10 @@ export class RecipeError extends Error {
 
 // Pull the first {...} block out of a chatbot answer, ignoring braces inside strings.
 function firstObject(text) {
-  for (let start = text.indexOf("{"); start >= 0; start = text.indexOf("{", start + 1)) {
+  let unclosed = 0; // each one costs a scan to the end of the text, so only so many are tried
+  for (let start = text.indexOf("{"), end; start >= 0 && unclosed < 40; start = text.indexOf("{", end)) {
     let depth = 0, quoted = false;
+    end = start + 1; unclosed++;
     for (let i = start; i < text.length; i++) {
       const c = text[i];
       if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; continue; }
@@ -30,6 +32,7 @@ function firstObject(text) {
       else if (c === "}" && --depth === 0) {
         const block = text.slice(start, i + 1);
         if (/["']?parts["']?\s*:/.test(block)) return block;
+        end = i + 1; unclosed--;
         break;
       }
     }
@@ -66,18 +69,38 @@ export function parseRecipe(input) {
     : "There is no recipe in that text. It should contain a block that starts with { and has a \"parts\" list."]);
 }
 
+const brief = (v) => String(JSON.stringify(v)).slice(0, 60);
+const KNOWN = ["shape", "size", "sides", "taper", "ridge", "profile", "points", "color", "colors", "on", "at", "outline", "facing", "shift", "mirror", "side", "turn", "text", "name"];
+// The recipe with only the fields snipfold knows and only short text. A toy can come from a stranger's
+// link, so this is the version that goes into a prompt.
+export function plainRecipe(raw) {
+  const short = (s) => s.replace(/\s+/g, " ").slice(0, 30);
+  const value = (v, deep = 0) => (typeof v === "string" ? short(v) : typeof v === "number" || typeof v === "boolean" ? v
+    : Array.isArray(v) && deep < 2 ? v.slice(0, 8).map((x) => value(x, deep + 1)).filter((x) => x !== undefined) : undefined);
+  const fields = (o) => {
+    const out = {};
+    for (const k of KNOWN) if (o?.[k] !== undefined && o[k] !== null) {
+      const v = k === "colors" ? Object.fromEntries(SIDES.filter((s) => typeof o[k][s] === "string").map((s) => [s, short(o[k][s])])) : value(o[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  };
+  const items = (v, most) => (Array.isArray(v) ? v : v ? [v] : []).slice(0, most).filter((x) => x && typeof x === "object");
+  return { name: short(String(raw.name ?? "Paper toy")), parts: items(raw.parts, LIMITS.parts).map((p) => { const draw = items(p.draw, LIMITS.drawings).map(fields); return { ...fields(p), ...(draw.length ? { draw } : {}) }; }) };
+}
+
 export function readRecipe(input) {
   const raw = parseRecipe(input), problems = [], notes = [];
   const say = (where, what) => problems.push(`${where}: ${what}`);
   const num = (v, where, lo, hi, fallback) => {
     if (v === undefined || v === null) return fallback;
     const n = typeof v === "string" ? parseFloat(v) : v;
-    if (typeof n !== "number" || !Number.isFinite(n) || n < lo || n > hi) { say(where, `should be a number from ${lo} to ${hi}, not ${JSON.stringify(v)}`); return fallback; }
+    if (typeof n !== "number" || !Number.isFinite(n) || n < lo || n > hi) { say(where, `should be a number from ${lo} to ${hi}, not ${brief(v)}`); return fallback; }
     return n;
   };
   const list = (v, n, where, lo, hi, fallback) => {
     if (v === undefined || v === null) return fallback;
-    if (!Array.isArray(v) || v.length !== n) { say(where, `should be ${n} numbers in square brackets, not ${JSON.stringify(v)}`); return fallback; }
+    if (!Array.isArray(v) || v.length !== n) { say(where, `should be ${n} numbers in square brackets, not ${brief(v)}`); return fallback; }
     return v.map((x, i) => num(x, where, lo, hi, fallback ? fallback[i] : 0));
   };
   const color = (v, where, fallback) => {
@@ -139,7 +162,7 @@ export function readRecipe(input) {
       }
     }
     if (p.on !== undefined && p.on !== null) {
-      part.on = String(p.on).trim().toLowerCase();
+      part.on = String(p.on).trim().toLowerCase().slice(0, 30);
       part.at = pick(p.at, SIDES, `${at}, at`, "top");
     } else if (i > 0) say(at, `needs "on" with the name of the part it is glued to`);
     if (flat) {
