@@ -41,6 +41,7 @@ function call(name, args = {}) {
   if (name === "paper_toy_guide") return say(`${GUIDE}\n\nEXAMPLE\n${EXAMPLE}`);
   const paper = args.paper ?? "a4", folder = args.folder ?? path.join(os.homedir(), "snipfold");
   if (!["a4", "letter"].includes(paper)) return say('"paper" should be "a4" or "letter".', true);
+  if (/^[\\/]{2}/.test(folder)) return say('"folder" should be on this computer, not a network address.', true); // on Windows, opening one signs in to that server
   if (typeof folder !== "string" || !path.isAbsolute(folder)) return say('"folder" should be an absolute path.', true);
   try {
     const r = saveToy(args.recipe, { paper, folder, parse: parseRecipe }), list = (l) => l.map((x) => `- ${x}`).join("\n");

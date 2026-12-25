@@ -61,6 +61,7 @@ test("MCP: makes a toy, and explains what to fix", () => {
   const bad = ask("tools/call", { name: "make_paper_toy", arguments: { recipe: { parts: [{ name: "a" }] }, folder: dir } }).result;
   assert.equal(bad.isError, true); assert.match(bad.content[0].text, /needs a "size"/);
   for (const args of [undefined, {}, { recipe: "x" }, { recipe: toy, folder: "here" }, { recipe: toy, paper: "a5" }]) assert.equal(ask("tools/call", { name: "make_paper_toy", arguments: args }).result.isError, true);
+  for (const folder of ["\\\\server\\share", "//server/share", "\\\\?\\UNC\\server\\share", "/\\server\\share"]) assert.match(ask("tools/call", { name: "make_paper_toy", arguments: { recipe: toy, folder } }).result.content[0].text, /not a network address/, folder);
   assert.equal(ask("tools/call", { name: "x" }).error.code, -32602);
 });
 test("MCP: answers over standard input and output, one line each", () => {
