@@ -1,6 +1,6 @@
 // Puts the parts together, checks that a person could really build the result, and unfolds it.
 import { add, sub, mul, dot, cross, len, norm, area2, clipConvex, hull2, apply, rotate, compose, aboutAxis, IDENTITY } from "./vec.js";
-import { readRecipe } from "./recipe.js";
+import { readRecipe, LIMITS, RecipeError } from "./recipe.js";
 import { DIR, buildSolid, faceFor, flatOutline } from "./solid.js";
 import { unfold } from "./unfold.js";
 
@@ -20,6 +20,9 @@ const LEVEL = 0.8; // a side may lean up to about 37 degrees and still take glue
 
 export function makeToy(input, { paper = "a4" } = {}) {
   const recipe = readRecipe(input), page = PAPER[paper] ?? PAPER.a4, room = printable(page);
+  // A shared link can hold any recipe, so a toy that would keep the page busy for long is turned down first.
+  const faces = recipe.parts.reduce((sum, p) => sum + (p.flat ? 0 : buildSolid(p).faces.length), 0);
+  if (faces > LIMITS.faces) throw new RecipeError([`The toy has ${faces} sides to fold in all. The most snipfold takes is ${LIMITS.faces}. Use fewer parts, or fewer "sides" on the round ones.`]);
   let scale = 1, toy;
   for (let round = 0; round < 5; round++) {
     toy = assemble(recipe, scale, room);

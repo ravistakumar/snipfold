@@ -6,7 +6,7 @@ export const SIDES = ["top", "bottom", "front", "back", "left", "right"];
 export const SHAPES = ["box", "roof", "pyramid", "cylinder", "cone", "ball", "dome", "turned", "flat"];
 export const OUTLINES = ["triangle", "round", "wing", "leaf", "heart", "star", "rectangle", "spike"];
 export const DRAWINGS = ["circle", "rectangle", "triangle", "heart", "star", "smile", "frown", "line", "text", "eyes"];
-export const LIMITS = { parts: 40, drawings: 24, text: 24 };
+export const LIMITS = { parts: 40, drawings: 24, text: 24, faces: 500, sheets: 12 };
 const NAMED = {
   black: "#1d1d1f", white: "#ffffff", grey: "#8e9196", gray: "#8e9196", red: "#d93a3a", orange: "#f08a24",
   yellow: "#f7cf3d", green: "#3f9e5a", blue: "#2f6fd0", purple: "#7b4fc0", pink: "#f29ab5", brown: "#8a5a37",

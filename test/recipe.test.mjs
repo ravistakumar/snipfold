@@ -103,3 +103,12 @@ test("a name can't start a new line in a list of problems", () => {
     try { readRecipe({ parts: [p] }); assert.fail(); } catch (e) { assert.ok(e instanceof RecipeError); assert.ok(e.problems.every((x) => !x.includes("\n")), e.message); }
   }
 });
+test("a toy that would take too long or too much paper is turned down quickly", () => {
+  const chain = (n, part) => ({ parts: Array.from({ length: n }, (_, i) => ({ name: `p${i}`, ...part, ...(i && { on: `p${i - 1}`, at: "top" }) })) });
+  const profile = [[0, 0.4], [0.1, 1], [0.25, 0.5], [0.4, 1], [0.55, 0.4], [0.7, 1], [0.85, 0.5], [1, 0.3]];
+  for (const [recipe, why] of [[chain(40, { shape: "turned", sides: 12, profile, size: [60, 60, 60] }), /sides to fold/], [chain(40, { size: [400, 400, 400] }), /sheets of paper/]]) {
+    const start = performance.now();
+    assert.throws(() => build(recipe), (e) => e instanceof RecipeError && why.test(e.message));
+    assert.ok(performance.now() - start < 6000);
+  }
+});

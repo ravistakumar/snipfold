@@ -1,6 +1,7 @@
 // Arranges the pieces on sheets of paper and adds the "how to build it" page.
 import { MARGIN, HEAD, FOOT, printable } from "./assemble.js";
 import { makePieces, group, text, line } from "./draw.js";
+import { LIMITS, RecipeError } from "./recipe.js";
 import { picture } from "./picture.js";
 import { textWidth, wrap } from "./font.js";
 
@@ -56,6 +57,7 @@ function packInOrder(order, W, H) {
 export function layoutPages(toy) {
   const pieces = makePieces(toy), paper = toy.paper, room = printable(paper);
   const { spots, count } = pack(pieces.map((p) => ({ w: p.box.w, h: p.box.h + LABEL })), room.w, room.h);
+  if (count > LIMITS.sheets) throw new RecipeError([`The toy needs ${count} sheets of paper. The most snipfold takes is ${LIMITS.sheets}. Make every "size" and "shift" smaller, or use fewer parts.`]);
   const sheets = Array.from({ length: count }, () => ({ items: [] }));
   pieces.forEach((p, i) => {
     const s = spots[i], left = MARGIN + s.x, top = paper.h - MARGIN - HEAD - s.y; // y up

@@ -240,7 +240,7 @@ const SIDES = ["top", "bottom", "front", "back", "left", "right"];
 const SHAPES = ["box", "roof", "pyramid", "cylinder", "cone", "ball", "dome", "turned", "flat"];
 const OUTLINES = ["triangle", "round", "wing", "leaf", "heart", "star", "rectangle", "spike"];
 const DRAWINGS = ["circle", "rectangle", "triangle", "heart", "star", "smile", "frown", "line", "text", "eyes"];
-const LIMITS = { parts: 40, drawings: 24, text: 24 };
+const LIMITS = { parts: 40, drawings: 24, text: 24, faces: 500, sheets: 12 };
 const NAMED = {
   black: "#1d1d1f", white: "#ffffff", grey: "#8e9196", gray: "#8e9196", red: "#d93a3a", orange: "#f08a24",
   yellow: "#f7cf3d", green: "#3f9e5a", blue: "#2f6fd0", purple: "#7b4fc0", pink: "#f29ab5", brown: "#8a5a37",
@@ -772,7 +772,7 @@ return { edgesOf, unfold, foldMoves };
 const m2 = await (async () => {
 // Puts the parts together, checks that a person could really build the result, and unfolds it.
 const { add, sub, mul, dot, cross, len, norm, area2, clipConvex, hull2, apply, rotate, compose, aboutAxis, IDENTITY } = m3;
-const { readRecipe } = m4;
+const { readRecipe, LIMITS, RecipeError } = m4;
 const { DIR, buildSolid, faceFor, flatOutline } = m5;
 const { unfold } = m6;
 
@@ -792,6 +792,9 @@ const LEVEL = 0.8; // a side may lean up to about 37 degrees and still take glue
 
 function makeToy(input, { paper = "a4" } = {}) {
   const recipe = readRecipe(input), page = PAPER[paper] ?? PAPER.a4, room = printable(page);
+  // A shared link can hold any recipe, so a toy that would keep the page busy for long is turned down first.
+  const faces = recipe.parts.reduce((sum, p) => sum + (p.flat ? 0 : buildSolid(p).faces.length), 0);
+  if (faces > LIMITS.faces) throw new RecipeError([`The toy has ${faces} sides to fold in all. The most snipfold takes is ${LIMITS.faces}. Use fewer parts, or fewer "sides" on the round ones.`]);
   let scale = 1, toy;
   for (let round = 0; round < 5; round++) {
     toy = assemble(recipe, scale, room);
@@ -1191,6 +1194,7 @@ const m7 = await (async () => {
 // Arranges the pieces on sheets of paper and adds the "how to build it" page.
 const { MARGIN, HEAD, FOOT, printable } = m2;
 const { makePieces, group, text, line } = m8;
+const { LIMITS, RecipeError } = m4;
 const { picture } = m10;
 const { textWidth, wrap } = m9;
 
@@ -1246,6 +1250,7 @@ function packInOrder(order, W, H) {
 function layoutPages(toy) {
   const pieces = makePieces(toy), paper = toy.paper, room = printable(paper);
   const { spots, count } = pack(pieces.map((p) => ({ w: p.box.w, h: p.box.h + LABEL })), room.w, room.h);
+  if (count > LIMITS.sheets) throw new RecipeError([`The toy needs ${count} sheets of paper. The most snipfold takes is ${LIMITS.sheets}. Make every "size" and "shift" smaller, or use fewer parts.`]);
   const sheets = Array.from({ length: count }, () => ({ items: [] }));
   pieces.forEach((p, i) => {
     const s = spots[i], left = MARGIN + s.x, top = paper.h - MARGIN - HEAD - s.y; // y up
