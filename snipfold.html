@@ -245,9 +245,44 @@ function hull2(points) {
 
 return { add, sub, mul, dot, cross, len, norm, IDENTITY, rotate, apply, compose, aboutAxis, area2, bounds2, clipConvex, convexOverlap, hull2 };
 })();
+// src/core/find.js
+const m5 = await (async () => {
+// Finds the newest recipe in whatever a person copied: one answer, or a whole chat with the request, its example, broken answers and fixes in it.
+// One walk through the text. Every "{" waits on a pile until its "}" comes, so an answer that was cut off never hides the ones after it.
+const FIRST = /\{\s*["'\u201c\u201d]?([A-Za-z_]\w*)["'\u201c\u201d]?\s*:/y, WORD = /[A-Za-z_]\w*/y, KEY = /\s*:/y;
+const at = (rule, text, i) => { rule.lastIndex = i; return rule.exec(text); };
+// "fields" are the names on the outside of a recipe. Something with "least" of them is a recipe, and anything smaller is a part of one.
+function newest(text, fields, least = 3) {
+  const known = new Set(fields), pile = [], recipes = [], others = []; let end = "", from = 0, before = "", real = 0, open = true;
+  const key = (word, i) => { if (known.has(word) && at(KEY, text, i)) pile.at(-1)?.keys.add(word); };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], first = c === "{" ? at(FIRST, text, i)?.[1] : null;
+    // Words in quotes end at their quote, at the end of the line, or where another recipe starts: then the answer broke off inside them.
+    if (end && !(c === "\n" || (first && known.has(first)))) { if (c === "\\") i++; else if (end.includes(c) && (c !== "\u201c" || /^\s*[,:}\]]/.test(text.slice(i + 1, i + 40)))) { key(text.slice(from, i), i + 1); end = ""; before = c; } continue; }
+    end = "";
+    if (c === "{") { pile.push({ start: i, first, keys: new Set() }); if (first) real++; }
+    else if (!pile.length) continue;
+    else if (c === '"') { end = '"'; from = i + 1; }
+    else if (c === "\u201c" || c === "\u201d") { end = "\u201d\u201c"; from = i + 1; }
+    else if (c === "'" && /[{[,:]/.test(before)) { end = "'"; from = i + 1; }
+    else if (c === "/" && text[i + 1] === "/" && before !== ":") { const line = text.indexOf("\n", i); if (line < 0) break; i = line; continue; }
+    else if (c === "/" && text[i + 1] === "*") { const over = open ? text.indexOf("*/", i + 2) : -1; if (over > 0) i = over + 1; else open = false; continue; }
+    else if (/[A-Za-z_]/.test(c)) { const word = at(WORD, text, i)[0]; if (before === "{" || before === ",") key(word, i + word.length); i += word.length - 1; before = "a"; continue; }
+    else if (c === "}") { const { start, first: word, keys } = pile.pop(), found = { start, end: i + 1 }; if (word) real--; if (keys.size >= least) recipes.push(found); else if (word && !real && !(recipes.at(-1)?.start > start)) others.push(found); }
+    if (!/\s/.test(c)) before = c;
+  }
+  // An AI may quote a small piece of its recipe afterwards. Something big without the right names is an answer with mistakes in it.
+  const size = (o) => o.end - o.start, most = Math.max(0, ...recipes.map(size), ...others.map(size)), last = [...recipes, ...others.filter((o) => size(o) > most * 0.3)].reduce((a, o) => (!a || o.end > a.end ? o : a), null);
+  const cut = pile.some((o) => (known.has(o.first) || o.keys.size > 1) && o.start >= (last?.end ?? 0)) || /(^|\n)[ \t]*\{$|\{\s*["\u201c]\w*["\u201d]?$/.test(text.trimEnd());
+  return { recipe: cut || !last ? null : text.slice(last.start, last.end), cut };
+}
+
+return { newest };
+})();
 // src/core/recipe.js
 const m4 = await (async () => {
 // Reads a toy recipe. Chatbots wrap JSON in prose, add comments and trailing commas, and
+const { newest } = m5;
 // curl the quotes, so reading is forgiving. Meaning is not: anything unclear is a problem
 // with a sentence that tells the person (or their AI) how to fix it.
 
@@ -267,32 +302,7 @@ class RecipeError extends Error {
   constructor(problems) { super(problems.join("\n")); this.name = "RecipeError"; this.problems = problems; }
 }
 
-// Pull the newest whole recipe out of a chatbot answer, ignoring braces inside strings. A copied chat starts
-// with the request, and the example in it is not the answer. If the last recipe never ends, there is none.
-function newestObject(text) {
-  const all = [];
-  let unclosed = 0; // each one costs a scan to the end of the text, so only so many are tried
-  for (let start = text.indexOf("{"), end; start >= 0 && unclosed < 40; start = text.indexOf("{", end)) {
-    let depth = 0, quoted = false, closed = false;
-    end = start + 1; unclosed++;
-    for (let i = start; i < text.length; i++) {
-      const c = text[i];
-      if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; continue; }
-      if (c === '"') quoted = true;
-      else if (c === "{") depth++;
-      else if (c === "}" && --depth === 0) {
-        const block = text.slice(start, i + 1);
-        if (/["']?parts["']?\s*:/.test(block)) all.push(block);
-        end = i + 1; unclosed--; closed = true;
-        break;
-      }
-    }
-    if (!closed && all.length && /^\{\s*["']?(name|parts)["']?\s*:/.test(text.slice(start, start + 80))) return null;
-  }
-  // An AI may quote a small piece of its recipe afterwards, so a much shorter block needs a name to count.
-  const most = Math.max(0, ...all.map((b) => b.length));
-  return all.reverse().find((b) => b.length > most * 0.3 || /["']?name["']?\s*:/.test(b)) ?? null;
-}
+const FIELDS = ["name", "short", "parts"]; // the names on the outside of a recipe
 function tidy(json) {
   let out = "", quoted = false;
   for (let i = 0; i < json.length; i++) {
@@ -312,13 +322,11 @@ function parseRecipe(input) {
   if (input && typeof input === "object") return input;
   const text = String(input ?? "");
   if (text.length > 200000) throw new RecipeError(["The recipe is too long. A toy recipe is usually under 200 lines."]);
-  const attempts = [text, text.replace(/[\u201c\u201d]/g, '"')];
-  for (const t of attempts) {
-    const block = newestObject(t);
-    if (!block) continue;
+  const { recipe, cut } = newest(text, FIELDS, 2);
+  for (const block of recipe ? [recipe, recipe.replace(/[\u201c\u201d]/g, '"')] : []) {
     try { return JSON.parse(tidy(block)); } catch { /* try the next reading */ }
   }
-  throw new RecipeError([text.includes("{")
+  throw new RecipeError([cut || /\{\s*["\u201c\u201d]/.test(text)
     ? "The recipe is cut off or has a typing mistake, so it can't be read. Ask your AI to send the whole recipe again as one JSON block."
     : "There is no recipe in that text. It should contain a block that starts with { and has a \"parts\" list."]);
 }
@@ -501,7 +509,7 @@ function readRecipe(input) {
 return { SIDES, SHAPES, OUTLINES, DRAWINGS, LIMITS, RecipeError, parseRecipe, plainRecipe, readRecipe };
 })();
 // src/core/solid.js
-const m5 = await (async () => {
+const m6 = await (async () => {
 // Builds the 3D shape of one part, in millimetres. World axes: x to the viewer's right,
 // y up, z towards the viewer (the toy's front faces the viewer).
 const { add, sub, mul, dot, cross, len, norm, area2, bounds2 } = m3;
@@ -627,7 +635,7 @@ function fromBase([x, y]) { const y0 = 0.5 - 0.5 * Math.sin((55 * Math.PI) / 180
 return { DIR, faceFrame, buildSolid, faceFor, flatOutline };
 })();
 // src/core/unfold.js
-const m6 = await (async () => {
+const m7 = await (async () => {
 // Flattens a solid into one paper net with glue tabs. It tries many ways to cut the shape
 // open and keeps the most compact one in which no two pieces of paper overlap.
 const { sub, dot, aboutAxis, bounds2, convexOverlap, IDENTITY, compose } = m3;
@@ -793,8 +801,8 @@ const m2 = await (async () => {
 // Puts the parts together, checks that a person could really build the result, and unfolds it.
 const { add, sub, mul, dot, cross, len, norm, area2, clipConvex, hull2, apply, rotate, compose, aboutAxis, IDENTITY } = m3;
 const { readRecipe, LIMITS, RecipeError } = m4;
-const { DIR, buildSolid, faceFor, flatOutline } = m5;
-const { unfold } = m6;
+const { DIR, buildSolid, faceFor, flatOutline } = m6;
+const { unfold } = m7;
 
 const PAPER = { a4: { name: "A4", w: 210, h: 297 }, letter: { name: "US Letter", w: 215.9, h: 279.4 } };
 const MARGIN = 10;
@@ -980,7 +988,7 @@ function checkBalance(parts, tips) {
 return { PAPER, MARGIN, HEAD, FOOT, printable, letter, makeToy, separation };
 })();
 // src/core/font.js
-const m9 = await (async () => {
+const m10 = await (async () => {
 // Advance widths of Helvetica and Helvetica Bold for characters 32 to 126, in 1/1000 em.
 const REGULAR = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
 const BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
@@ -1007,12 +1015,12 @@ function wrap(s, size, width, bold = false) {
 return { textWidth, wrap };
 })();
 // src/core/draw.js
-const m8 = await (async () => {
+const m9 = await (async () => {
 // Everything that gets printed, as a small list of drawing operations that the PDF, SVG and
 // canvas writers all understand. Units are millimetres with y pointing up.
 const { bounds2 } = m3;
-const { faceFor } = m5;
-const { textWidth } = m9;
+const { faceFor } = m6;
+const { textWidth } = m10;
 
 const path = (d, style) => ({ t: "path", d, ...style });
 const poly = (pts, style) => path([...pts.map((p, i) => [i ? "L" : "M", ...p]), ["Z"]], style);
@@ -1164,11 +1172,11 @@ const edgeKey = (a, b) => [...a, ...b].map((n) => Math.round(n * 1000) || 0).joi
 return { path, poly, line, text, group, polyPath, luminance, faceArt, flatArt, makePieces };
 })();
 // src/core/picture.js
-const m10 = await (async () => {
+const m11 = await (async () => {
 // A drawing of the finished toy, made of the same operations as the printed pages.
 const { mul, dot, cross, norm, bounds2 } = m3;
 const { separation } = m2;
-const { faceArt, flatArt, group, poly } = m8;
+const { faceArt, flatArt, group, poly } = m9;
 
 function picture(toy, { width, height, view = [0.62, 0.5, 1], light = [0.25, 0.9, 0.55], line = true } = {}) {
   const eye = norm(view), right = norm(cross([0, 1, 0], eye)), up = cross(eye, right), sun = norm(light);
@@ -1210,13 +1218,13 @@ function picture(toy, { width, height, view = [0.62, 0.5, 1], light = [0.25, 0.9
 return { picture };
 })();
 // src/core/pages.js
-const m7 = await (async () => {
+const m8 = await (async () => {
 // Arranges the pieces on sheets of paper and adds the "how to build it" page.
 const { MARGIN, HEAD, FOOT, printable } = m2;
-const { makePieces, group, text, line } = m8;
+const { makePieces, group, text, line } = m9;
 const { LIMITS, RecipeError } = m4;
-const { picture } = m10;
-const { textWidth, wrap } = m9;
+const { picture } = m11;
+const { textWidth, wrap } = m10;
 
 const GAP = 5, LABEL = 4.5, INK = "#1d1d1f", SOFT = "#5b6068";
 
@@ -1347,7 +1355,7 @@ function guidePages(toy, pieces, count) {
 return { layoutPages, buildSteps };
 })();
 // src/core/pdf.js
-const m11 = await (async () => {
+const m12 = await (async () => {
 // Writes a vector PDF with no dependencies. Millimetres in, points out.
 const PT = 72 / 25.4;
 const n = (x) => { const s = x.toFixed(4).replace(/\.?0+$/, ""); return s === "-0" ? "0" : s; };
@@ -1357,7 +1365,7 @@ const latin = (s) => s.replace(/[^\x20-\x7e\xa0-\xff]/g, "");
 const escape = (s) => latin(s).replace(/[\\()]/g, "\\$&");
 const trace = (d) => d.map(([c, ...p]) => (c === "Z" ? "h" : `${p.map(n).join(" ")} ${{ M: "m", L: "l", C: "c" }[c]}`)).join("\n");
 
-const { textWidth } = m9;
+const { textWidth } = m10;
 
 function write(items, out, alphas) {
   const gs = (a, b) => { const key = `${n(a)} ${n(b)}`; let i = alphas.indexOf(key); if (i < 0) i = alphas.push(key) - 1; return `/A${i} gs`; };
@@ -1406,7 +1414,7 @@ function toPdf({ pages, paper, title }) {
 return { toPdf };
 })();
 // src/core/svg.js
-const m12 = await (async () => {
+const m13 = await (async () => {
 // Writes drawing operations as SVG text.
 const n = (x) => +x.toFixed(3);
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -1430,10 +1438,10 @@ return { toSvg };
 // src/core/index.js
 const m1 = await (async () => {
 const { makeToy } = m2;
-const { layoutPages } = m7;
-const { picture } = m10;
-const { toPdf } = m11;
-const { toSvg } = m12;
+const { layoutPages } = m8;
+const { picture } = m11;
+const { toPdf } = m12;
+const { toSvg } = m13;
 
 function build(recipe, options) {
   const toy = makeToy(recipe, options);
@@ -1445,7 +1453,7 @@ const pictureSvg = (toy, w = 120, h = 100, options = {}) => toSvg([picture(toy, 
 return { build, pdfOf, pictureSvg };
 })();
 // src/core/prompt.js
-const m13 = await (async () => {
+const m14 = await (async () => {
 // The one description of the recipe format. The web page, the MCP server and the agent skill
 // all use it, so every AI gets the same instructions.
 const { plainRecipe } = m4;
@@ -1530,7 +1538,7 @@ function fixPrompt(problems, recipe) {
   return `The paper toy recipe you wrote can't be built yet. snipfold lists the problems below. ${DATA}
 ${problems.map((p) => `- ${p}`).join("\n")}
 
-Fix these and keep the rest of the toy the same.${recipe ? `\n\nTHE RECIPE ${DATA}\n${typeof recipe === "string" ? recipe.slice(0, 20000) : JSON.stringify(plainRecipe(recipe), null, 1)}` : ""}
+Fix these and keep the rest of the toy the same.${recipe ? `\n\nTHE RECIPE ${DATA}\n${typeof recipe === "string" ? recipe.replace(/`{3,}[ \t]*\w*\n?/g, "").slice(-20000) : JSON.stringify(plainRecipe(recipe), null, 1)}` : ""}
 
 ${FORMAT} Send the whole recipe.`;
 }
@@ -1538,9 +1546,9 @@ ${FORMAT} Send the whole recipe.`;
 return { GUIDE, EXAMPLE, chatPrompt, changePrompt, fixPrompt };
 })();
 // src/web/canvas.js
-const m15 = await (async () => {
+const m16 = await (async () => {
 // Draws the print operations on a 2D canvas (used for the paper textures in the 3D view).
-const { textWidth } = m9;
+const { textWidth } = m10;
 function paint(ctx, items) {
   const trace = (d) => { ctx.beginPath(); for (const [c, ...p] of d) c === "M" ? ctx.moveTo(...p) : c === "L" ? ctx.lineTo(...p) : c === "C" ? ctx.bezierCurveTo(...p) : ctx.closePath(); };
   for (const o of items) {
@@ -1567,12 +1575,12 @@ function paint(ctx, items) {
 return { paint };
 })();
 // src/web/viewer.js
-const m14 = await (async () => {
+const m15 = await (async () => {
 // The 3D view: printed sheets lie on a cutting mat, the pieces lift off, fold up and fly
 // together. Plain WebGL 2, no libraries. World units are millimetres.
 const { add, sub, mul, dot, cross, norm, apply, rotate, compose, aboutAxis, IDENTITY } = m3;
-const { foldMoves } = m6;
-const { paint } = m15;
+const { foldMoves } = m7;
+const { paint } = m16;
 
 const VS = `#version 300 es
 layout(location=0) in vec3 pos; layout(location=1) in vec3 nor; layout(location=2) in vec2 uv;
@@ -1763,24 +1771,26 @@ function createViewer(canvas) {
 return { createViewer };
 })();
 // src/web/trip.js
-const m16 = await (async () => {
+const m17 = await (async () => {
 // The trip to a chatbot and back: one tap out, one tap home, and nothing lost on the way.
 // Everything is kept in this browser only. Private windows and blocked storage just forget.
 const $ = (id) => document.getElementById(id);
 const bare = (t) => String(t).replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, "");
 const flat = (t) => String(t).replace(/\s+/g, " ").trim();
 function shelfOf(app) {
-  const name = `${app}:mine`, get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* the visitor's browser keeps nothing */ } };
+  let told = null; const name = `${app}:mine`, get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* the visitor's browser keeps nothing */ } };
   const list = () => { const l = get(name, []); return Array.isArray(l) ? l.filter((r) => r && typeof r === "object") : []; };
   return {
     list, keep(r) { const s = JSON.stringify(r); set(name, [r, ...list().filter((o) => JSON.stringify(o) !== s)].slice(0, 12)); },
     clear() { for (const k of ["mine", "wish", "away", "sent"]) set(`${app}:${k}`, null); },
     get wish() { const w = get(`${app}:wish`, ""); return typeof w === "string" ? w.slice(0, 600) : ""; }, set wish(v) { set(`${app}:wish`, v || null); },
     // How the last request starts, how long it is and how the example in it ends, so that it is never mistaken for the answer, even after a refresh.
-    set sent(t) { const b = bare(t); set(`${app}:sent`, { start: flat(t).slice(0, 60), size: flat(t).length, end: b.slice(0, b.lastIndexOf("}") + 1).slice(-80) }); },
+    set sent(t) { const b = bare(t), all = flat(t), start = all.slice(0, 60); told = { start, size: all.length - all.lastIndexOf(start), end: b.slice(0, b.lastIndexOf("}") + 1).slice(-80) }; set(`${app}:sent`, told); },
+    // Only what comes after the last copy of the request counts.
     // The request alone, or a copy of a chat in which no recipe comes after the request.
     isSent(t) {
-      const s = get(`${app}:sent`, null), f = flat(t), b = bare(t); if (!s || typeof s.start !== "string" || typeof s.end !== "string" || !s.start || !f.includes(s.start)) return false; if (f.length < s.size + 40) return true;
+      const s = told ?? get(`${app}:sent`, null), all = flat(t); if (!s || typeof s.start !== "string" || typeof s.end !== "string" || !s.start || !all.includes(s.start)) return false;
+      const f = all.slice(all.lastIndexOf(s.start)), b = bare(f); if (f.length < s.size + 40) return true;
       const at = b.lastIndexOf(s.end); return !!s.end && at >= 0 && at === b.indexOf(s.end) && !b.slice(at + s.end.length).includes('{"');
     },
     // A trip is forgotten after an hour, so an old one never greets a new visit.
@@ -1796,20 +1806,24 @@ function copyNow(text) {
 }
 
 function chatTrip({ shelf, request, answer, say }) {
-  let later; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
+  let later, fix = null; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
   const ask = document.querySelector(".ask"), usually = ask.textContent;
   const wait = (on) => { shelf.away = on; if (!on) { ask.textContent = usually; ask.classList.remove("told"); } document.body.classList.toggle("away", on); bar.hidden = !on; $("paste").hidden = !canPaste; };
   // While the bar is up on a phone, messages go inside it, so that nothing covers the page.
   const line = bar.querySelector("p"), usual = line.innerHTML, tell = (message) => { if (bar.hidden || innerWidth > 820) { say(message); return; } line.textContent = message; clearTimeout(later); later = setTimeout(() => { line.innerHTML = usual; }, 6000); };
   const tidy = () => { $("forget").hidden = !shelf.wish && !shelf.list().length; }; const list = $("trouble").querySelector(":scope > ul"); if (list) $("fix").before(list);
-  const own = (text) => shelf.isSent(text) && (tell("That's only your request. Send it to your AI, then copy what it says."), true);
+  const own = (text) => { if (!shelf.isSent(text)) { fix = null; return false; } tell("That's only your request. Send it to your AI, then copy what it says."); return true; };
+  $("shelf")?.addEventListener("click", (e) => { if (!e.target.closest("#begin")) fix = null; }); $("forget").addEventListener("click", () => { fix = null; });
+  // After "Copy a fix request" the chat buttons take the fix along, until the wish changes, an answer comes back or another example is opened.
+  const wanted = () => (fix?.was === request() ? fix.text : request());
   const leave = async (text) => {
+    const was = request(); fix = text === was ? null : { text, was };
     const ok = await copyNow(text); if (!ok) { say("Your browser didn't allow copying."); return; }
     wait(true); shelf.sent = text; ask.textContent = "Copied! Paste it into the chat and send it."; ask.classList.add("told");
     if (!$("trouble").hidden) { $("trouble").hidden = true; ask.scrollIntoView({ block: "center" }); }
   };
-  document.querySelectorAll("[data-chat]").forEach((a) => a.addEventListener("click", () => leave(request())));
-  $("copy").onclick = () => leave(request());
+  document.querySelectorAll("[data-chat]").forEach((a) => a.addEventListener("click", () => leave(wanted())));
+  $("copy").onclick = () => leave(wanted());
   $("wish").value = shelf.wish; $("wish").addEventListener("input", () => { shelf.wish = $("wish").value; tidy(); }); tidy();
   const byHand = (why) => { say(why); $("answer").scrollIntoView({ block: "center" }); $("answer").focus({ preventScroll: true }); };
   for (const b of document.querySelectorAll("[data-paste]")) b.onclick = async () => {
@@ -1822,7 +1836,7 @@ function chatTrip({ shelf, request, answer, say }) {
   $("later").onclick = () => wait(false);
   if (shelf.away) wait(true);
   // When an answer lands, the scene speaks for itself: no message covers it.
-  return { home: (landed) => { wait(false); if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own };
+  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own };
 }
 
 // True where a tap can open the phone's own share menu.
@@ -1838,7 +1852,7 @@ async function send({ title, url, text, copied, say }) {
 return { shelfOf, copyNow, chatTrip, send };
 })();
 // src/web/examples.js
-const m17 = await (async () => {
+const m18 = await (async () => {
 const EXAMPLES = {"robot": {"name":"Bolt the Robot","short":"Robot","parts":[{"name":"body","shape":"box","size":[42,40,30],"color":"#4aa3c7","draw":[{"shape":"rectangle","size":[0.8,0.55],"at":[0,0.15],"color":"#24485c"},{"shape":"heart","size":0.3,"at":[-0.35,0.15],"color":"#ff6b5e"},{"shape":"circle","size":0.1,"at":[0.2,0.35],"color":"#ffd23f"},{"shape":"circle","size":0.1,"at":[0.45,0.35],"color":"#7ddf90"},{"shape":"rectangle","size":[0.36,0.07],"at":[0.32,0.02],"color":"#cfe8f2"}]},{"name":"head","shape":"box","size":[36,28,28],"color":"#8fd0e6","on":"body","at":"top","draw":[{"shape":"eyes","size":0.36,"at":[0.42,0.15]},{"shape":"smile","size":0.5,"at":[0,-0.5]}]},{"name":"antenna","shape":"flat","outline":"star","size":[16,18],"color":"#ffd23f","on":"head","at":"top"},{"name":"ear","shape":"box","size":[10,14,14],"color":"#ff6b5e","on":"head","at":"left","mirror":true},{"name":"arm","shape":"box","size":[11,30,12],"color":"#8fd0e6","on":"body","at":"left","shift":[0,2],"mirror":true,"colors":{"bottom":"#ff6b5e"}},{"name":"leg","shape":"box","size":[15,16,20],"color":"#24485c","on":"body","at":"bottom","shift":[-11,2],"mirror":true}]},
 "cat": {"name":"Mochi the Cat","short":"Cat","parts":[{"name":"body","shape":"box","size":[40,34,34],"taper":0.86,"color":"#f2994a","draw":[{"shape":"circle","size":[0.62,0.8],"at":[0,-0.25],"color":"#fff3e0"},{"shape":"line","size":[0.3,0.09],"side":"left","at":[0,0.5],"color":"#c9672a"},{"shape":"line","size":[0.42,0.09],"side":"left","at":[0,0.2],"color":"#c9672a"},{"shape":"line","size":[0.3,0.09],"side":"right","at":[0,0.5],"color":"#c9672a"},{"shape":"line","size":[0.42,0.09],"side":"right","at":[0,0.2],"color":"#c9672a"}]},{"name":"head","shape":"box","size":[50,36,34],"color":"#f2994a","on":"body","at":"top","shift":[0,4],"draw":[{"shape":"circle","size":[0.62,0.42],"at":[0,-0.5],"color":"#fff3e0"},{"shape":"eyes","size":0.32,"at":[0.5,0.18]},{"shape":"triangle","size":[0.13,0.1],"at":[0,-0.22],"turn":180,"color":"#e0607e"},{"shape":"smile","size":[0.18,0.09],"at":[-0.125,-0.42]},{"shape":"smile","size":[0.18,0.09],"at":[0.125,-0.42]},{"shape":"line","size":[0.3,0.025],"at":[0.72,-0.3],"turn":-8,"mirror":true},{"shape":"line","size":[0.3,0.025],"at":[0.72,-0.48],"turn":8,"mirror":true},{"shape":"line","size":[0.06,0.24],"at":[0,0.76],"color":"#c9672a"},{"shape":"line","size":[0.06,0.18],"at":[0.17,0.82],"color":"#c9672a","mirror":true}]},{"name":"ear","shape":"flat","outline":"triangle","size":[18,17],"color":"#f2994a","on":"head","at":"top","shift":[-15,4],"mirror":true,"draw":[{"shape":"triangle","size":0.5,"at":[0,-0.25],"color":"#f7b7c5"}]},{"name":"paw","shape":"box","size":[14,11,13],"color":"#fff3e0","on":"body","at":"front","shift":[-10,-11.5],"mirror":true,"draw":[{"shape":"line","size":[0.05,0.35],"at":[0.25,-0.5],"color":"#8a5a37","mirror":true}]},{"name":"tail","shape":"flat","outline":"leaf","size":[22,34],"facing":"left","color":"#c9672a","on":"body","at":"back","shift":[0,0]}]},
 "dino": {"name":"Rex the Dinosaur","short":"Dinosaur","parts":[{"name":"body","shape":"box","size":[36,48,40],"taper":0.72,"color":"#5fb35a","draw":[{"shape":"circle","size":[0.72,1.15],"at":[0,-0.1],"color":"#f4e9a8"},{"shape":"circle","size":0.2,"side":"left","at":[0.2,0.3],"color":"#3d8a3f"},{"shape":"circle","size":0.28,"side":"left","at":[-0.35,-0.2],"color":"#3d8a3f"},{"shape":"circle","size":0.2,"side":"right","at":[-0.2,0.3],"color":"#3d8a3f"},{"shape":"circle","size":0.28,"side":"right","at":[0.35,-0.2],"color":"#3d8a3f"}]},{"name":"head","shape":"box","size":[38,30,48],"color":"#5fb35a","on":"body","at":"top","shift":[0,10],"draw":[{"shape":"eyes","size":0.4,"at":[0.48,0.3]},{"shape":"rectangle","size":[1.05,0.26],"at":[0,-0.55],"color":"#7a1f2b"},{"shape":"triangle","size":[0.17,0.2],"at":[0.6,-0.49],"turn":180,"color":"#ffffff","mirror":true},{"shape":"triangle","size":[0.17,0.2],"at":[0.22,-0.49],"turn":180,"color":"#ffffff","mirror":true}]},{"name":"crest","shape":"flat","outline":"spike","size":[18,15],"facing":"left","color":"#f08a24","on":"head","at":"top","shift":[0,8]},{"name":"back crest","shape":"flat","outline":"spike","size":[16,12],"facing":"left","color":"#f08a24","on":"head","at":"top","shift":[0,-13]},{"name":"arm","shape":"box","size":[8,8,17],"color":"#3d8a3f","on":"chest","at":"left","shift":[6,0],"mirror":true},{"name":"chest","shape":"box","size":[30,10,12],"color":"#5fb35a","on":"body","at":"front","shift":[0,0]}]},
@@ -1853,10 +1867,10 @@ return { EXAMPLES };
 const m0 = await (async () => {
 const { build, pdfOf, pictureSvg } = m1;
 const { parseRecipe, RecipeError } = m4;
-const { chatPrompt, changePrompt, fixPrompt } = m13;
-const { createViewer } = m14;
-const { copyNow, send, shelfOf, chatTrip } = m16;
-const { EXAMPLES } = m17;
+const { chatPrompt, changePrompt, fixPrompt } = m14;
+const { createViewer } = m15;
+const { copyNow, send, shelfOf, chatTrip } = m17;
+const { EXAMPLES } = m18;
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1887,7 +1901,7 @@ function open(input, { play = true, shelf = null, link = false } = {}) {
   try { recipe = parseRecipe(input); made = build(recipe, { paper: $("paper").value }); } catch (e) {
     if (!(e instanceof RecipeError)) console.error(e);
     failed = link ? null : input;
-    showTrouble(typeof input === "string" && !input.includes("{") ? "That isn't a toy yet" : "Your AI slipped up. Send it this:", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."], !link); // no fix request around text a stranger wrote
+    showTrouble(typeof input === "string" && !/\{\s*["\u201c\u201d]/.test(input) ? "That isn't a toy yet" : "Your AI slipped up. Send it this:", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."], !link); // no fix request around text a stranger wrote
     return false;
   }
   current = { recipe, link, ...made }; failed = null;

@@ -4,17 +4,19 @@ const $ = (id) => document.getElementById(id);
 const bare = (t) => String(t).replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, "");
 const flat = (t) => String(t).replace(/\s+/g, " ").trim();
 export function shelfOf(app) {
-  const name = `${app}:mine`, get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* the visitor's browser keeps nothing */ } };
+  let told = null; const name = `${app}:mine`, get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* the visitor's browser keeps nothing */ } };
   const list = () => { const l = get(name, []); return Array.isArray(l) ? l.filter((r) => r && typeof r === "object") : []; };
   return {
     list, keep(r) { const s = JSON.stringify(r); set(name, [r, ...list().filter((o) => JSON.stringify(o) !== s)].slice(0, 12)); },
     clear() { for (const k of ["mine", "wish", "away", "sent"]) set(`${app}:${k}`, null); },
     get wish() { const w = get(`${app}:wish`, ""); return typeof w === "string" ? w.slice(0, 600) : ""; }, set wish(v) { set(`${app}:wish`, v || null); },
     // How the last request starts, how long it is and how the example in it ends, so that it is never mistaken for the answer, even after a refresh.
-    set sent(t) { const b = bare(t); set(`${app}:sent`, { start: flat(t).slice(0, 60), size: flat(t).length, end: b.slice(0, b.lastIndexOf("}") + 1).slice(-80) }); },
+    set sent(t) { const b = bare(t), all = flat(t), start = all.slice(0, 60); told = { start, size: all.length - all.lastIndexOf(start), end: b.slice(0, b.lastIndexOf("}") + 1).slice(-80) }; set(`${app}:sent`, told); },
+    // Only what comes after the last copy of the request counts.
     // The request alone, or a copy of a chat in which no recipe comes after the request.
     isSent(t) {
-      const s = get(`${app}:sent`, null), f = flat(t), b = bare(t); if (!s || typeof s.start !== "string" || typeof s.end !== "string" || !s.start || !f.includes(s.start)) return false; if (f.length < s.size + 40) return true;
+      const s = told ?? get(`${app}:sent`, null), all = flat(t); if (!s || typeof s.start !== "string" || typeof s.end !== "string" || !s.start || !all.includes(s.start)) return false;
+      const f = all.slice(all.lastIndexOf(s.start)), b = bare(f); if (f.length < s.size + 40) return true;
       const at = b.lastIndexOf(s.end); return !!s.end && at >= 0 && at === b.indexOf(s.end) && !b.slice(at + s.end.length).includes('{"');
     },
     // A trip is forgotten after an hour, so an old one never greets a new visit.
@@ -30,20 +32,24 @@ export function copyNow(text) {
 }
 
 export function chatTrip({ shelf, request, answer, say }) {
-  let later; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
+  let later, fix = null; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
   const ask = document.querySelector(".ask"), usually = ask.textContent;
   const wait = (on) => { shelf.away = on; if (!on) { ask.textContent = usually; ask.classList.remove("told"); } document.body.classList.toggle("away", on); bar.hidden = !on; $("paste").hidden = !canPaste; };
   // While the bar is up on a phone, messages go inside it, so that nothing covers the page.
   const line = bar.querySelector("p"), usual = line.innerHTML, tell = (message) => { if (bar.hidden || innerWidth > 820) { say(message); return; } line.textContent = message; clearTimeout(later); later = setTimeout(() => { line.innerHTML = usual; }, 6000); };
   const tidy = () => { $("forget").hidden = !shelf.wish && !shelf.list().length; }; const list = $("trouble").querySelector(":scope > ul"); if (list) $("fix").before(list);
-  const own = (text) => shelf.isSent(text) && (tell("That's only your request. Send it to your AI, then copy what it says."), true);
+  const own = (text) => { if (!shelf.isSent(text)) { fix = null; return false; } tell("That's only your request. Send it to your AI, then copy what it says."); return true; };
+  $("shelf")?.addEventListener("click", (e) => { if (!e.target.closest("#begin")) fix = null; }); $("forget").addEventListener("click", () => { fix = null; });
+  // After "Copy a fix request" the chat buttons take the fix along, until the wish changes, an answer comes back or another example is opened.
+  const wanted = () => (fix?.was === request() ? fix.text : request());
   const leave = async (text) => {
+    const was = request(); fix = text === was ? null : { text, was };
     const ok = await copyNow(text); if (!ok) { say("Your browser didn't allow copying."); return; }
     wait(true); shelf.sent = text; ask.textContent = "Copied! Paste it into the chat and send it."; ask.classList.add("told");
     if (!$("trouble").hidden) { $("trouble").hidden = true; ask.scrollIntoView({ block: "center" }); }
   };
-  document.querySelectorAll("[data-chat]").forEach((a) => a.addEventListener("click", () => leave(request())));
-  $("copy").onclick = () => leave(request());
+  document.querySelectorAll("[data-chat]").forEach((a) => a.addEventListener("click", () => leave(wanted())));
+  $("copy").onclick = () => leave(wanted());
   $("wish").value = shelf.wish; $("wish").addEventListener("input", () => { shelf.wish = $("wish").value; tidy(); }); tidy();
   const byHand = (why) => { say(why); $("answer").scrollIntoView({ block: "center" }); $("answer").focus({ preventScroll: true }); };
   for (const b of document.querySelectorAll("[data-paste]")) b.onclick = async () => {
@@ -56,7 +62,7 @@ export function chatTrip({ shelf, request, answer, say }) {
   $("later").onclick = () => wait(false);
   if (shelf.away) wait(true);
   // When an answer lands, the scene speaks for itself: no message covers it.
-  return { home: (landed) => { wait(false); if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own };
+  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own };
 }
 
 // True where a tap can open the phone's own share menu.

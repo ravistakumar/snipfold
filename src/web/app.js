@@ -34,7 +34,7 @@ function open(input, { play = true, shelf = null, link = false } = {}) {
   try { recipe = parseRecipe(input); made = build(recipe, { paper: $("paper").value }); } catch (e) {
     if (!(e instanceof RecipeError)) console.error(e);
     failed = link ? null : input;
-    showTrouble(typeof input === "string" && !input.includes("{") ? "That isn't a toy yet" : "Your AI slipped up. Send it this:", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."], !link); // no fix request around text a stranger wrote
+    showTrouble(typeof input === "string" && !/\{\s*["\u201c\u201d]/.test(input) ? "That isn't a toy yet" : "Your AI slipped up. Send it this:", e instanceof RecipeError ? e.problems : ["snipfold couldn't build this toy. Ask your AI for a simpler version."], !link); // no fix request around text a stranger wrote
     return false;
   }
   current = { recipe, link, ...made }; failed = null;

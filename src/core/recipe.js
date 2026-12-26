@@ -1,4 +1,5 @@
 // Reads a toy recipe. Chatbots wrap JSON in prose, add comments and trailing commas, and
+import { newest } from "./find.js";
 // curl the quotes, so reading is forgiving. Meaning is not: anything unclear is a problem
 // with a sentence that tells the person (or their AI) how to fix it.
 
@@ -18,32 +19,7 @@ export class RecipeError extends Error {
   constructor(problems) { super(problems.join("\n")); this.name = "RecipeError"; this.problems = problems; }
 }
 
-// Pull the newest whole recipe out of a chatbot answer, ignoring braces inside strings. A copied chat starts
-// with the request, and the example in it is not the answer. If the last recipe never ends, there is none.
-function newestObject(text) {
-  const all = [];
-  let unclosed = 0; // each one costs a scan to the end of the text, so only so many are tried
-  for (let start = text.indexOf("{"), end; start >= 0 && unclosed < 40; start = text.indexOf("{", end)) {
-    let depth = 0, quoted = false, closed = false;
-    end = start + 1; unclosed++;
-    for (let i = start; i < text.length; i++) {
-      const c = text[i];
-      if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; continue; }
-      if (c === '"') quoted = true;
-      else if (c === "{") depth++;
-      else if (c === "}" && --depth === 0) {
-        const block = text.slice(start, i + 1);
-        if (/["']?parts["']?\s*:/.test(block)) all.push(block);
-        end = i + 1; unclosed--; closed = true;
-        break;
-      }
-    }
-    if (!closed && all.length && /^\{\s*["']?(name|parts)["']?\s*:/.test(text.slice(start, start + 80))) return null;
-  }
-  // An AI may quote a small piece of its recipe afterwards, so a much shorter block needs a name to count.
-  const most = Math.max(0, ...all.map((b) => b.length));
-  return all.reverse().find((b) => b.length > most * 0.3 || /["']?name["']?\s*:/.test(b)) ?? null;
-}
+const FIELDS = ["name", "short", "parts"]; // the names on the outside of a recipe
 function tidy(json) {
   let out = "", quoted = false;
   for (let i = 0; i < json.length; i++) {
@@ -63,13 +39,11 @@ export function parseRecipe(input) {
   if (input && typeof input === "object") return input;
   const text = String(input ?? "");
   if (text.length > 200000) throw new RecipeError(["The recipe is too long. A toy recipe is usually under 200 lines."]);
-  const attempts = [text, text.replace(/[\u201c\u201d]/g, '"')];
-  for (const t of attempts) {
-    const block = newestObject(t);
-    if (!block) continue;
+  const { recipe, cut } = newest(text, FIELDS, 2);
+  for (const block of recipe ? [recipe, recipe.replace(/[\u201c\u201d]/g, '"')] : []) {
     try { return JSON.parse(tidy(block)); } catch { /* try the next reading */ }
   }
-  throw new RecipeError([text.includes("{")
+  throw new RecipeError([cut || /\{\s*["\u201c\u201d]/.test(text)
     ? "The recipe is cut off or has a typing mistake, so it can't be read. Ask your AI to send the whole recipe again as one JSON block."
     : "There is no recipe in that text. It should contain a block that starts with { and has a \"parts\" list."]);
 }
