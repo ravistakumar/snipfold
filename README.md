@@ -4,7 +4,9 @@
 
 **[Open snipfold](https://ravistakumar.github.io/snipfold/)** on your phone or computer. Nothing to install, no account.
 
-![A printed sheet's pieces lift off a cutting mat, fold up and become a robot, then a cat](docs/demo.gif)
+[![Someone types an idea into snipfold, copies it for their AI, and the AI writes a small recipe. They paste the recipe back, and the pieces of an orange cat fold themselves up into a paper toy. Then the printed sheets slide in.](docs/film.gif)](docs/film.mp4)
+
+<sub>23 seconds, no sound. [Sharper video](docs/film.mp4). The page is real. The chat is a mock-up, and its answer is [one of the examples](examples/cat.json).</sub>
 
 Your dog. Your car. Your kid's drawing of a six-eyed monster. Describe it to ChatGPT, Claude, Gemini or any other chatbot, and snipfold turns the answer into sheets you can print, with fold lines, glue tabs and building steps.
 
@@ -20,14 +22,25 @@ If something is wrong, it writes a message you can paste back to your AI to get 
 ## Make one
 
 1. [Open snipfold](https://ravistakumar.github.io/snipfold/).
-2. Type your idea and press **Copy it for my AI**. Paste that into your chatbot.
+2. Type your idea and press **Copy it for my AI**. Paste that into your chatbot. The answer looks like code. That is right: copy all of it.
 3. Paste the chatbot's answer back. Watch your toy fold itself up, then download the PDF.
 
-Print at 100% ("actual size") on thick paper. You need scissors and a glue stick.
+Print at 100% ("actual size") on thick paper. You need scissors and a glue stick. Nobody has built one from real paper yet, so start with a simple toy.
 
 The whole app is one file, so you can also keep it: open [`snipfold.html`](snipfold.html) here on GitHub, press the download button, and open the saved file on your computer. It works offline. snipfold itself sends nothing anywhere: the only thing that sees your idea is the chatbot you paste it into.
 
-![The snipfold page with a paper dinosaur](docs/page.png)
+![A printed sheet's pieces lift off a cutting mat, fold up and become a robot, then a cat](docs/demo.gif)
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Your idea] --> B[Your AI writes<br/>a small recipe]
+    B --> C[snipfold<br/>checks that it folds and stands]
+    C -->|good| D[Print, cut and fold it]
+    C -->|a problem| E[A message to paste<br/>back to your AI]
+    E --> B
+```
 
 ## Let your AI agent do all of it
 
@@ -57,6 +70,9 @@ It exits with 0 when the toy is ready to print and 1 when the recipe needs chang
 
 ## What a recipe looks like
 
+<details>
+<summary>See a complete example</summary>
+
 This is all the AI has to write:
 
 ```json
@@ -74,6 +90,8 @@ This is all the AI has to write:
 ```
 
 The full format is in the [guide the AI reads](skills/snipfold/SKILL.md). There are eight toys to start from in [`examples`](examples).
+
+</details>
 
 ## Good to know
 
