@@ -1,6 +1,7 @@
 // The trip to a chatbot and back: one tap out, one tap home, and nothing lost on the way.
 // Everything is kept in this browser only. Private windows and blocked storage just forget.
 const $ = (id) => document.getElementById(id);
+const bare = (t) => String(t).replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, "");
 const flat = (t) => String(t).replace(/\s+/g, " ").trim();
 export function shelfOf(app) {
   const name = `${app}:mine`, get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* the visitor's browser keeps nothing */ } };
@@ -9,10 +10,13 @@ export function shelfOf(app) {
     list, keep(r) { const s = JSON.stringify(r); set(name, [r, ...list().filter((o) => JSON.stringify(o) !== s)].slice(0, 12)); },
     clear() { for (const k of ["mine", "wish", "away", "sent"]) set(`${app}:${k}`, null); },
     get wish() { const w = get(`${app}:wish`, ""); return typeof w === "string" ? w.slice(0, 600) : ""; }, set wish(v) { set(`${app}:wish`, v || null); },
-    // How the last request starts and how long it is, so that it is never mistaken for the answer, even after a refresh.
-    // A copy of the whole chat starts the same way but is longer, and that one may hold the answer.
-    set sent(t) { set(`${app}:sent`, { start: flat(t).slice(0, 60), size: flat(t).length }); },
-    isSent(t) { const s = get(`${app}:sent`, null), f = flat(t); return !!s?.start && typeof s.start === "string" && f.startsWith(s.start) && f.length < s.size + 40; },
+    // How the last request starts, how long it is and how the example in it ends, so that it is never mistaken for the answer, even after a refresh.
+    set sent(t) { const b = bare(t); set(`${app}:sent`, { start: flat(t).slice(0, 60), size: flat(t).length, end: b.slice(0, b.lastIndexOf("}") + 1).slice(-80) }); },
+    // The request alone, or a copy of a chat in which no recipe comes after the request.
+    isSent(t) {
+      const s = get(`${app}:sent`, null), f = flat(t), b = bare(t); if (!s || typeof s.start !== "string" || typeof s.end !== "string" || !s.start || !f.includes(s.start)) return false; if (f.length < s.size + 40) return true;
+      const at = b.lastIndexOf(s.end); return !!s.end && at >= 0 && at === b.indexOf(s.end) && !b.slice(at + s.end.length).includes('{"');
+    },
     // A trip is forgotten after an hour, so an old one never greets a new visit.
     get away() { return Date.now() - Number(get(`${app}:away`, 0)) < 36e5; }, set away(on) { set(`${app}:away`, on ? Date.now() : null); },
   };
@@ -32,7 +36,7 @@ export function chatTrip({ shelf, request, answer, say }) {
   // While the bar is up on a phone, messages go inside it, so that nothing covers the page.
   const line = bar.querySelector("p"), usual = line.innerHTML, tell = (message) => { if (bar.hidden || innerWidth > 820) { say(message); return; } line.textContent = message; clearTimeout(later); later = setTimeout(() => { line.innerHTML = usual; }, 6000); };
   const tidy = () => { $("forget").hidden = !shelf.wish && !shelf.list().length; }; const list = $("trouble").querySelector(":scope > ul"); if (list) $("fix").before(list);
-  const own = (text) => shelf.isSent(text) && (tell("That's your request, not the answer. Send it to your AI, then copy what it says."), true);
+  const own = (text) => shelf.isSent(text) && (tell("That's only your request. Send it to your AI, then copy what it says."), true);
   const leave = async (text) => {
     const ok = await copyNow(text); if (!ok) { say("Your browser didn't allow copying."); return; }
     wait(true); shelf.sent = text; ask.textContent = "Copied! Paste it into the chat and send it."; ask.classList.add("told");

@@ -18,11 +18,13 @@ export class RecipeError extends Error {
   constructor(problems) { super(problems.join("\n")); this.name = "RecipeError"; this.problems = problems; }
 }
 
-// Pull the first {...} block out of a chatbot answer, ignoring braces inside strings.
-function firstObject(text) {
+// Pull the newest whole recipe out of a chatbot answer, ignoring braces inside strings. A copied chat starts
+// with the request, and the example in it is not the answer. If the last recipe never ends, there is none.
+function newestObject(text) {
+  const all = [];
   let unclosed = 0; // each one costs a scan to the end of the text, so only so many are tried
   for (let start = text.indexOf("{"), end; start >= 0 && unclosed < 40; start = text.indexOf("{", end)) {
-    let depth = 0, quoted = false;
+    let depth = 0, quoted = false, closed = false;
     end = start + 1; unclosed++;
     for (let i = start; i < text.length; i++) {
       const c = text[i];
@@ -31,13 +33,16 @@ function firstObject(text) {
       else if (c === "{") depth++;
       else if (c === "}" && --depth === 0) {
         const block = text.slice(start, i + 1);
-        if (/["']?parts["']?\s*:/.test(block)) return block;
-        end = i + 1; unclosed--;
+        if (/["']?parts["']?\s*:/.test(block)) all.push(block);
+        end = i + 1; unclosed--; closed = true;
         break;
       }
     }
+    if (!closed && all.length && /^\{\s*["']?(name|parts)["']?\s*:/.test(text.slice(start, start + 80))) return null;
   }
-  return null;
+  // An AI may quote a small piece of its recipe afterwards, so a much shorter block needs a name to count.
+  const most = Math.max(0, ...all.map((b) => b.length));
+  return all.reverse().find((b) => b.length > most * 0.3 || /["']?name["']?\s*:/.test(b)) ?? null;
 }
 function tidy(json) {
   let out = "", quoted = false;
@@ -60,7 +65,7 @@ export function parseRecipe(input) {
   if (text.length > 200000) throw new RecipeError(["The recipe is too long. A toy recipe is usually under 200 lines."]);
   const attempts = [text, text.replace(/[\u201c\u201d]/g, '"')];
   for (const t of attempts) {
-    const block = firstObject(t);
+    const block = newestObject(t);
     if (!block) continue;
     try { return JSON.parse(tidy(block)); } catch { /* try the next reading */ }
   }

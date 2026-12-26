@@ -10,6 +10,6 @@
   "files": ["bin", "src", "examples", "skills", "snipfold.html"],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/geometry.test.mjs test/recipe.test.mjs test/tools.test.mjs"
+    "test": "node --test test/geometry.test.mjs test/recipe.test.mjs test/tools.test.mjs test/chat.test.mjs"
   }
 }
