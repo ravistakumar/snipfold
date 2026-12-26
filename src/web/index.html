@@ -32,14 +32,16 @@
       <label><input type="radio" name="mode" value="change"><span>Change this one</span></label>
     </div>
     <textarea id="wish" rows="2" maxlength="600" aria-label="Your idea" placeholder="Our dog Biscuit, a sausage dog in a red scarf"></textarea>
-    <button id="copy" class="main">Copy it for my AI</button>
-    <p class="hint">Now paste it into <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>, <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> or any other chatbot.</p>
+    <p class="ask">Tap your AI. We copy your request and open the chat. Paste it there and send it.</p>
+    <div class="chats"><a data-chat href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a data-chat href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a data-chat href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
+    <button id="copy" class="plain">Use another AI: just copy it</button>
+    <p class="hint">Free, no account. This page keeps your words on this device. Your AI sees them when you paste them there.</p>
   </section>
 
   <section>
     <h2><b>2</b> Bring back the answer</h2>
-    <p class="hint">Copy its whole answer and paste it here.</p>
-    <textarea id="answer" rows="3" spellcheck="false" aria-label="Your AI's answer" placeholder="Paste the answer here"></textarea>
+    <button id="paste" data-paste>Paste the answer</button>
+    <textarea id="answer" rows="3" spellcheck="false" aria-label="Your AI's answer" placeholder="or paste it here yourself"></textarea>
     <div id="trouble" role="alert" hidden>
       <h3></h3>
       <ul></ul>
@@ -55,7 +57,8 @@
     </div>
     <p class="hint" id="facts"></p>
     <ul id="tips"></ul>
-    <button id="share" class="quiet">Share this toy</button>
+    <button id="share" class="quiet">Copy a link</button>
+    <button id="forget" class="plain" hidden>Forget my toys on this device</button>
   </section>
 </aside>
 
@@ -66,6 +69,7 @@
   </div>
   <nav id="shelf" aria-label="Example toys"></nav>
 </div>
+<div id="welcome" role="status" hidden><p><b>Got your answer?</b> <span>Copy all of it, then:</span></p><button data-paste>Paste the answer</button><button id="later" aria-label="Not now">✕</button></div>
 <div id="toast" role="status"></div>
 <script type="module">/*SCRIPT*/</script>
 </body>

@@ -22,8 +22,8 @@ If something is wrong, it writes a message you can paste back to your AI to get 
 ## Make one
 
 1. [Open snipfold](https://ravistakumar.github.io/snipfold/).
-2. Type your idea and press **Copy it for my AI**. Paste that into your chatbot. The answer looks like code. That is right: copy all of it.
-3. Paste the chatbot's answer back. Watch your toy fold itself up, then download the PDF.
+2. Type your idea and tap **ChatGPT**, **Claude** or **Gemini**. Your request is copied and the chat opens: paste it there and send it. Any other chatbot works too. The answer looks like code. That is right: copy all of it.
+3. Come back and press **Paste the answer**. Watch your toy fold itself up, then download the PDF.
 
 Print at 100% ("actual size") on thick paper. You need scissors and a glue stick. Nobody has built one from real paper yet, so start with a simple toy.
 
