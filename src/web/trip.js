@@ -73,7 +73,7 @@ export function chatTrip({ shelf, request, answer, say, still = false }) {
   $("later").onclick = () => wait(false);
   if (shelf.away) wait(true);
   // When an answer lands, the scene speaks for itself: no message covers it.
-  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own, clean };
+  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); addEventListener("click", () => { $("toast")?.classList.remove("on"); document.body.classList.remove("landed"); }, { capture: true, once: true }); /* what somebody taps next may answer */ setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own, clean };
 }
 
 // True where a tap can open the phone's own share menu.
