@@ -4,7 +4,7 @@
 
 **[Open snipfold](https://ravistakumar.github.io/snipfold/)** on your phone or computer. Nothing to install, no account.
 
-[![Someone types an idea into snipfold, copies it for their AI, and the AI writes a small recipe. They paste the recipe back, and the pieces of an orange cat fold themselves up into a paper toy. Then the printed sheets slide in.](docs/film.gif)](docs/film.mp4)
+[![Someone types an idea into snipfold and taps their AI, and the AI writes a small recipe. They come back, tap once to paste the answer, and the pieces of an orange cat fold themselves up into a paper toy. Then the printed sheets slide in.](docs/film.gif)](docs/film.mp4)
 
 <sub>23 seconds, no sound. [Sharper video](docs/film.mp4). The page is real. The chat is a mock-up, and its answer is [one of the examples](examples/cat.json).</sub>
 
