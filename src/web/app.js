@@ -20,7 +20,7 @@ function toast(message) {
 const copy = async (value, done) => toast((await copyNow(value)) ? done : "Your browser didn't allow copying."), kept = shelfOf("snipfold");
 
 function showTrouble(title, list, fixable = true) {
-  const again = /^That isn/.test(title); if (again) list = ["This looks like ordinary chat. Copy your AI's whole answer and paste it here. If it only chatted, send my request again."];
+  const again = /^That isn/.test(title); if (again) list = ["This looks like ordinary chat. If your AI asked you something, answer it there first. Then copy its whole answer and paste it here. If it only chatted, send my request again."];
   $("fix").textContent = again ? "Copy my request again" : "Copy a fix request for my AI"; $("fix").dataset.again = again ? "1" : "";
   problems = list; $("fix").hidden = !fixable;
   $("trouble").hidden = !list.length;
@@ -115,7 +115,7 @@ function readAnswer() {
 $("answer").addEventListener("paste", () => setTimeout(readAnswer));
 $("answer").addEventListener("input", (e) => { clearTimeout(typing); if (e.inputType !== "insertFromPaste") typing = setTimeout(readAnswer, 700); });
 
-$("paper").onchange = () => { if (current) open(current.recipe, { play: false, link: current.link, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
+$("paper").onchange = () => { if (current && !failed) open(current.recipe, { play: false, link: current.link, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
 $("pdf").onclick = () => {
   if (!current) return;
   const a = document.createElement("a"), url = URL.createObjectURL(new Blob([pdfOf(current)], { type: "application/pdf" }));
@@ -145,7 +145,7 @@ const online = location.protocol.startsWith("http");
 if (!online) $("share").textContent = "Copy this toy to send to a friend";
 $("share").onclick = async () => {
   if (!current) return;
-  if (!online) return copy(JSON.stringify(current.recipe, null, 2), "Copied. Your friend can paste it into step 2.");
+  if (!online) return send({ title: document.title, text: JSON.stringify(current.recipe, null, 2), copied: "Copied. Your friend can paste it into step 2.", say: toast });
   send({ title: document.title, url: `${location.origin}${location.pathname}#toy=${await pack(current.recipe)}`, copied: "Link copied. It opens with this toy.", say: toast });
 };
 async function fromLink() {
@@ -165,7 +165,7 @@ function showMine(now = "") {
     b.onclick = () => { history.replaceState(null, "", location.pathname + location.search); $("answer").value = ""; open(o.text, { shelf: key }); }; $("shelf").insertBefore(b, at);
   });
 }
-$("forget").onclick = () => { kept.clear(); $("wish").value = ""; travel.home(); showMine(); toast("Forgotten. Nothing of yours is kept here now."); };
+$("forget").onclick = () => { kept.clear(); $("wish").value = ""; travel.home(); showMine(); travel.clean(); toast("Forgotten. Nothing of yours is kept here now."); };
 for (const [key, recipe] of Object.entries(EXAMPLES)) {
   const b = document.createElement("button"); b.dataset.key = key;
   b.innerHTML = pictureSvg(build(recipe).toy, 66, 60, { line: false });

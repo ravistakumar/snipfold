@@ -45,7 +45,7 @@ export function parseRecipe(input) {
   }
   throw new RecipeError([cut || /\{\s*["\u201c\u201d]/.test(text)
     ? "The recipe is cut off or has a typing mistake, so it can't be read. Ask your AI to send the whole recipe again as one JSON block."
-    : "There is no recipe in that text. It should contain a block that starts with { and has a \"parts\" list."]);
+    : "There is no recipe in that text. If your AI asked you something, answer it there first. The answer should contain a block that starts with { and has a \"parts\" list."]);
 }
 
 const brief = (v) => String(JSON.stringify(v)).slice(0, 60);

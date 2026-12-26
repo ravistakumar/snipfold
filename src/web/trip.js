@@ -3,12 +3,14 @@
 const $ = (id) => document.getElementById(id);
 const bare = (t) => String(t).replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, "");
 const flat = (t) => String(t).replace(/\s+/g, " ").trim();
+let place = ""; // where a friend finds this page
 export function shelfOf(app) {
+  const home = document.querySelector("meta[name=home]")?.content; place = home ? `Open ${home}` : `Open ${app}.html in a browser (ask me for the file if you don't have it)`;
   let told = null; const name = `${app}:mine`, get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* the visitor's browser keeps nothing */ } };
   const list = () => { const l = get(name, []); return Array.isArray(l) ? l.filter((r) => r && typeof r === "object") : []; };
   return {
     list, keep(r) { const s = JSON.stringify(r); set(name, [r, ...list().filter((o) => JSON.stringify(o) !== s)].slice(0, 12)); },
-    clear() { for (const k of ["mine", "wish", "away", "sent"]) set(`${app}:${k}`, null); },
+    clear() { told = null; for (const k of ["mine", "wish", "away", "sent"]) set(`${app}:${k}`, null); },
     get wish() { const w = get(`${app}:wish`, ""); return typeof w === "string" ? w.slice(0, 600) : ""; }, set wish(v) { set(`${app}:wish`, v || null); },
     // How the last request starts, how long it is and how the example in it ends, so that it is never mistaken for the answer, even after a refresh.
     set sent(t) { const b = bare(t), all = flat(t), start = all.slice(0, 60); told = { start, size: all.length - all.lastIndexOf(start), end: b.slice(0, b.lastIndexOf("}") + 1).slice(-80) }; set(`${app}:sent`, told); },
@@ -31,8 +33,9 @@ export function copyNow(text) {
   if (ok) return Promise.resolve(true); return navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
 }
 
-export function chatTrip({ shelf, request, answer, say }) {
-  let later, fix = null; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
+// still: the page says itself that it prints the old one.
+export function chatTrip({ shelf, request, answer, say, still = false }) {
+  let later, fix = null, bad = ""; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
   const ask = document.querySelector(".ask"), usually = ask.textContent;
   const wait = (on) => { shelf.away = on; if (!on) { ask.textContent = usually; ask.classList.remove("told"); } document.body.classList.toggle("away", on); bar.hidden = !on; $("paste").hidden = !canPaste; };
   // While the bar is up on a phone, messages go inside it, so that nothing covers the page.
@@ -46,7 +49,7 @@ export function chatTrip({ shelf, request, answer, say }) {
     const was = request(); fix = text === was ? null : { text, was };
     const ok = await copyNow(text); if (!ok) { say("Your browser didn't allow copying."); return; }
     wait(true); shelf.sent = text; ask.textContent = "Copied! Paste it into the chat and send it."; ask.classList.add("told");
-    if (!$("trouble").hidden) { $("trouble").hidden = true; ask.scrollIntoView({ block: "center" }); }
+    if (!$("trouble").hidden) { bad = $("answer").value; $("trouble").hidden = true; ask.scrollIntoView({ block: "center" }); }
   };
   document.querySelectorAll("[data-chat]").forEach((a) => a.addEventListener("click", () => leave(wanted())));
   $("copy").onclick = () => leave(wanted());
@@ -59,10 +62,18 @@ export function chatTrip({ shelf, request, answer, say }) {
     if (own(text)) return;
     answer(text);
   };
+  // After "Forget" nothing of the visitor's stays on the screen either.
+  const theirs = ["^=mine", "=blank", "=snow", "=hand", "=dice", "=draft"].map((k) => `:not([data-key${k}])`).join("");
+  const clean = (changed = false) => { const box = $("answer").value.trim(); $("answer").value = ""; bad = ""; const shelf = $("shelf"), on = shelf?.querySelector(`[aria-current=true]${theirs}`); if (on && !changed && !box && $("trouble").hidden) return; const next = on ?? shelf?.querySelector(`[data-key]${theirs}`); (next?.querySelector("button") ?? next)?.click(); };
+  // The examples can't be opened while a video is being made, so nothing is forgotten halfway.
+  $("forget").addEventListener("click", (e) => { if (!$("film") || /^Save/.test($("film").textContent.trim())) return; e.stopImmediatePropagation(); say("Stop the video first. Then press Forget again."); }, true);
+  // When the new answer has a mistake, the sheet that would be printed is still the old one.
+  // An empty list of mistakes means the page has opened something that works since.
+  for (const b of still ? [] : ["print", "printit", "now", "pdf", "save"].map($)) if (b?.tagName === "BUTTON") b.addEventListener("click", (e) => { const a = $("answer").value; if (!a.trim() || ($("trouble").hidden && (a !== bad || !$("trouble").querySelector("li")))) return; e.stopImmediatePropagation(); say($("trouble").hidden ? "Your new answer isn't fixed yet. Paste the fixed one first." : "Your new answer needs a fix first. See step 2."); }, true);
   $("later").onclick = () => wait(false);
   if (shelf.away) wait(true);
   // When an answer lands, the scene speaks for itself: no message covers it.
-  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own };
+  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own, clean };
 }
 
 // True where a tap can open the phone's own share menu.
@@ -72,5 +83,6 @@ for (const b of [$("share")]) if (b && phone() && /^Copy (a|the) link$/.test(b.t
 // The phone's own share menu where there is one, and a copied link everywhere else.
 export async function send({ title, url, text, copied, say }) {
   if (url && phone()) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
-  say((await copyNow(url || text)) ? copied : "Your browser didn't allow copying.");
+  // Without a link, say what this is and where it goes. The page finds its recipe in the middle of any text.
+  say((await copyNow(url || `${title.replace(/[{}]/g, "")}\n${place}, then paste this whole message into step 2.\n\n${text}`)) ? copied : "Your browser didn't allow copying.");
 }

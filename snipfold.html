@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="home" content="https://ravistakumar.github.io/snipfold/">
 <title>snipfold: ask any AI for a paper toy</title>
 <meta name="description" content="Ask any AI for a paper toy. Print it, cut it, fold it. Free, open source, and it runs on your own device.">
 <meta property="og:title" content="snipfold: ask any AI for a paper toy">
@@ -258,7 +259,7 @@ function newest(text, fields, least = 3) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i], first = c === "{" ? at(FIRST, text, i)?.[1] : null;
     // Words in quotes end at their quote, at the end of the line, or where another recipe starts: then the answer broke off inside them.
-    if (end && !(c === "\n" || (first && known.has(first)))) { if (c === "\\") i++; else if (end.includes(c) && (c !== "\u201c" || /^\s*[,:}\]]/.test(text.slice(i + 1, i + 40)))) { key(text.slice(from, i), i + 1); end = ""; before = c; } continue; }
+    if (end && !(c === "\n" || (first && known.has(first) && /^\{\s*["\u201c\u201d]/.test(text.slice(i, i + 40))))) { if (c === "\\") i++; else if (end.includes(c) && (c !== "\u201c" || /^\s*[,:}\]]/.test(text.slice(i + 1, i + 40)))) { key(text.slice(from, i), i + 1); end = ""; before = c; } continue; }
     end = "";
     if (c === "{") { pile.push({ start: i, first, keys: new Set() }); if (first) real++; }
     else if (!pile.length) continue;
@@ -328,7 +329,7 @@ function parseRecipe(input) {
   }
   throw new RecipeError([cut || /\{\s*["\u201c\u201d]/.test(text)
     ? "The recipe is cut off or has a typing mistake, so it can't be read. Ask your AI to send the whole recipe again as one JSON block."
-    : "There is no recipe in that text. It should contain a block that starts with { and has a \"parts\" list."]);
+    : "There is no recipe in that text. If your AI asked you something, answer it there first. The answer should contain a block that starts with { and has a \"parts\" list."]);
 }
 
 const brief = (v) => String(JSON.stringify(v)).slice(0, 60);
@@ -1777,12 +1778,14 @@ const m17 = await (async () => {
 const $ = (id) => document.getElementById(id);
 const bare = (t) => String(t).replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, "");
 const flat = (t) => String(t).replace(/\s+/g, " ").trim();
+let place = ""; // where a friend finds this page
 function shelfOf(app) {
+  const home = document.querySelector("meta[name=home]")?.content; place = home ? `Open ${home}` : `Open ${app}.html in a browser (ask me for the file if you don't have it)`;
   let told = null; const name = `${app}:mine`, get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* the visitor's browser keeps nothing */ } };
   const list = () => { const l = get(name, []); return Array.isArray(l) ? l.filter((r) => r && typeof r === "object") : []; };
   return {
     list, keep(r) { const s = JSON.stringify(r); set(name, [r, ...list().filter((o) => JSON.stringify(o) !== s)].slice(0, 12)); },
-    clear() { for (const k of ["mine", "wish", "away", "sent"]) set(`${app}:${k}`, null); },
+    clear() { told = null; for (const k of ["mine", "wish", "away", "sent"]) set(`${app}:${k}`, null); },
     get wish() { const w = get(`${app}:wish`, ""); return typeof w === "string" ? w.slice(0, 600) : ""; }, set wish(v) { set(`${app}:wish`, v || null); },
     // How the last request starts, how long it is and how the example in it ends, so that it is never mistaken for the answer, even after a refresh.
     set sent(t) { const b = bare(t), all = flat(t), start = all.slice(0, 60); told = { start, size: all.length - all.lastIndexOf(start), end: b.slice(0, b.lastIndexOf("}") + 1).slice(-80) }; set(`${app}:sent`, told); },
@@ -1805,8 +1808,9 @@ function copyNow(text) {
   if (ok) return Promise.resolve(true); return navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
 }
 
-function chatTrip({ shelf, request, answer, say }) {
-  let later, fix = null; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
+// still: the page says itself that it prints the old one.
+function chatTrip({ shelf, request, answer, say, still = false }) {
+  let later, fix = null, bad = ""; const canPaste = !!navigator.clipboard?.readText, bar = $("welcome");
   const ask = document.querySelector(".ask"), usually = ask.textContent;
   const wait = (on) => { shelf.away = on; if (!on) { ask.textContent = usually; ask.classList.remove("told"); } document.body.classList.toggle("away", on); bar.hidden = !on; $("paste").hidden = !canPaste; };
   // While the bar is up on a phone, messages go inside it, so that nothing covers the page.
@@ -1820,7 +1824,7 @@ function chatTrip({ shelf, request, answer, say }) {
     const was = request(); fix = text === was ? null : { text, was };
     const ok = await copyNow(text); if (!ok) { say("Your browser didn't allow copying."); return; }
     wait(true); shelf.sent = text; ask.textContent = "Copied! Paste it into the chat and send it."; ask.classList.add("told");
-    if (!$("trouble").hidden) { $("trouble").hidden = true; ask.scrollIntoView({ block: "center" }); }
+    if (!$("trouble").hidden) { bad = $("answer").value; $("trouble").hidden = true; ask.scrollIntoView({ block: "center" }); }
   };
   document.querySelectorAll("[data-chat]").forEach((a) => a.addEventListener("click", () => leave(wanted())));
   $("copy").onclick = () => leave(wanted());
@@ -1833,10 +1837,18 @@ function chatTrip({ shelf, request, answer, say }) {
     if (own(text)) return;
     answer(text);
   };
+  // After "Forget" nothing of the visitor's stays on the screen either.
+  const theirs = ["^=mine", "=blank", "=snow", "=hand", "=dice", "=draft"].map((k) => `:not([data-key${k}])`).join("");
+  const clean = (changed = false) => { const box = $("answer").value.trim(); $("answer").value = ""; bad = ""; const shelf = $("shelf"), on = shelf?.querySelector(`[aria-current=true]${theirs}`); if (on && !changed && !box && $("trouble").hidden) return; const next = on ?? shelf?.querySelector(`[data-key]${theirs}`); (next?.querySelector("button") ?? next)?.click(); };
+  // The examples can't be opened while a video is being made, so nothing is forgotten halfway.
+  $("forget").addEventListener("click", (e) => { if (!$("film") || /^Save/.test($("film").textContent.trim())) return; e.stopImmediatePropagation(); say("Stop the video first. Then press Forget again."); }, true);
+  // When the new answer has a mistake, the sheet that would be printed is still the old one.
+  // An empty list of mistakes means the page has opened something that works since.
+  for (const b of still ? [] : ["print", "printit", "now", "pdf", "save"].map($)) if (b?.tagName === "BUTTON") b.addEventListener("click", (e) => { const a = $("answer").value; if (!a.trim() || ($("trouble").hidden && (a !== bad || !$("trouble").querySelector("li")))) return; e.stopImmediatePropagation(); say($("trouble").hidden ? "Your new answer isn't fixed yet. Paste the fixed one first." : "Your new answer needs a fix first. See step 2."); }, true);
   $("later").onclick = () => wait(false);
   if (shelf.away) wait(true);
   // When an answer lands, the scene speaks for itself: no message covers it.
-  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own };
+  return { home: (landed) => { wait(false); if (landed) fix = null; if (landed) { document.body.classList.add("landed"); setTimeout(() => document.body.classList.remove("landed"), 5000); } }, leave, own, clean };
 }
 
 // True where a tap can open the phone's own share menu.
@@ -1846,7 +1858,8 @@ for (const b of [$("share")]) if (b && phone() && /^Copy (a|the) link$/.test(b.t
 // The phone's own share menu where there is one, and a copied link everywhere else.
 async function send({ title, url, text, copied, say }) {
   if (url && phone()) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
-  say((await copyNow(url || text)) ? copied : "Your browser didn't allow copying.");
+  // Without a link, say what this is and where it goes. The page finds its recipe in the middle of any text.
+  say((await copyNow(url || `${title.replace(/[{}]/g, "")}\n${place}, then paste this whole message into step 2.\n\n${text}`)) ? copied : "Your browser didn't allow copying.");
 }
 
 return { shelfOf, copyNow, chatTrip, send };
@@ -1887,7 +1900,7 @@ function toast(message) {
 const copy = async (value, done) => toast((await copyNow(value)) ? done : "Your browser didn't allow copying."), kept = shelfOf("snipfold");
 
 function showTrouble(title, list, fixable = true) {
-  const again = /^That isn/.test(title); if (again) list = ["This looks like ordinary chat. Copy your AI's whole answer and paste it here. If it only chatted, send my request again."];
+  const again = /^That isn/.test(title); if (again) list = ["This looks like ordinary chat. If your AI asked you something, answer it there first. Then copy its whole answer and paste it here. If it only chatted, send my request again."];
   $("fix").textContent = again ? "Copy my request again" : "Copy a fix request for my AI"; $("fix").dataset.again = again ? "1" : "";
   problems = list; $("fix").hidden = !fixable;
   $("trouble").hidden = !list.length;
@@ -1982,7 +1995,7 @@ function readAnswer() {
 $("answer").addEventListener("paste", () => setTimeout(readAnswer));
 $("answer").addEventListener("input", (e) => { clearTimeout(typing); if (e.inputType !== "insertFromPaste") typing = setTimeout(readAnswer, 700); });
 
-$("paper").onchange = () => { if (current) open(current.recipe, { play: false, link: current.link, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
+$("paper").onchange = () => { if (current && !failed) open(current.recipe, { play: false, link: current.link, shelf: [...$("shelf").children].find((b) => b.getAttribute("aria-current") === "true")?.dataset.key }); };
 $("pdf").onclick = () => {
   if (!current) return;
   const a = document.createElement("a"), url = URL.createObjectURL(new Blob([pdfOf(current)], { type: "application/pdf" }));
@@ -2012,7 +2025,7 @@ const online = location.protocol.startsWith("http");
 if (!online) $("share").textContent = "Copy this toy to send to a friend";
 $("share").onclick = async () => {
   if (!current) return;
-  if (!online) return copy(JSON.stringify(current.recipe, null, 2), "Copied. Your friend can paste it into step 2.");
+  if (!online) return send({ title: document.title, text: JSON.stringify(current.recipe, null, 2), copied: "Copied. Your friend can paste it into step 2.", say: toast });
   send({ title: document.title, url: `${location.origin}${location.pathname}#toy=${await pack(current.recipe)}`, copied: "Link copied. It opens with this toy.", say: toast });
 };
 async function fromLink() {
@@ -2032,7 +2045,7 @@ function showMine(now = "") {
     b.onclick = () => { history.replaceState(null, "", location.pathname + location.search); $("answer").value = ""; open(o.text, { shelf: key }); }; $("shelf").insertBefore(b, at);
   });
 }
-$("forget").onclick = () => { kept.clear(); $("wish").value = ""; travel.home(); showMine(); toast("Forgotten. Nothing of yours is kept here now."); };
+$("forget").onclick = () => { kept.clear(); $("wish").value = ""; travel.home(); showMine(); travel.clean(); toast("Forgotten. Nothing of yours is kept here now."); };
 for (const [key, recipe] of Object.entries(EXAMPLES)) {
   const b = document.createElement("button"); b.dataset.key = key;
   b.innerHTML = pictureSvg(build(recipe).toy, 66, 60, { line: false });

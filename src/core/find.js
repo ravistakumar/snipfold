@@ -9,7 +9,7 @@ export function newest(text, fields, least = 3) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i], first = c === "{" ? at(FIRST, text, i)?.[1] : null;
     // Words in quotes end at their quote, at the end of the line, or where another recipe starts: then the answer broke off inside them.
-    if (end && !(c === "\n" || (first && known.has(first)))) { if (c === "\\") i++; else if (end.includes(c) && (c !== "\u201c" || /^\s*[,:}\]]/.test(text.slice(i + 1, i + 40)))) { key(text.slice(from, i), i + 1); end = ""; before = c; } continue; }
+    if (end && !(c === "\n" || (first && known.has(first) && /^\{\s*["\u201c\u201d]/.test(text.slice(i, i + 40))))) { if (c === "\\") i++; else if (end.includes(c) && (c !== "\u201c" || /^\s*[,:}\]]/.test(text.slice(i + 1, i + 40)))) { key(text.slice(from, i), i + 1); end = ""; before = c; } continue; }
     end = "";
     if (c === "{") { pile.push({ start: i, first, keys: new Set() }); if (first) real++; }
     else if (!pile.length) continue;
